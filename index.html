@@ -523,7 +523,20 @@
 <style id="people-ui-css">
   #topToolbar, #apiConfigBtn, #peopleManageBtn { display: none !important; }
 
+  .nikki-tab-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+  }
+  .nikki-tab-row::-webkit-scrollbar { display: none; }
+
   .nikki-inline-actions {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -550,6 +563,36 @@
     justify-content: center;
     font-size: 15px;
   }
+
+  #gearMenuPopover {
+    display: none;
+    position: fixed;
+    min-width: 196px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+    padding: 6px;
+    z-index: 10002;
+    font-family: sans-serif;
+  }
+  #gearMenuPopover.open { display: block; }
+  .gear-menu-item {
+    width: 100%;
+    text-align: left;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gear-menu-item:hover { background: #f1f5f9; }
 
   #searchHubOverlay, #peopleModalOverlay {
     display: none;
@@ -693,7 +736,7 @@
 
   let peopleCache = [];
   let editingOrigName = '';
-  let searchMode = 'companion'; // 'companion' | 'restaurant'
+  let searchMode = 'companion';
 
   function getCfg() {
     return {
@@ -759,7 +802,7 @@
 
   async function apiGet(params) {
     const cfg = getCfg();
-    if (!cfg.url) throw new Error('先に右上の⚙からGAS URLを設定してください。');
+    if (!cfg.url) throw new Error('先に歯車メニューの「GAS API 接続設定」からURLを設定してください。');
     const u = new URL(cfg.url);
     Object.keys(params || {}).forEach(function(k) {
       if (params[k] !== undefined && params[k] !== '') u.searchParams.set(k, params[k]);
@@ -773,7 +816,7 @@
 
   async function apiPost(payload) {
     const cfg = getCfg();
-    if (!cfg.url) throw new Error('先に右上の⚙からGAS URLを設定してください。');
+    if (!cfg.url) throw new Error('先に歯車メニューの「GAS API 接続設定」からURLを設定してください。');
     const res = await fetch(cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -784,34 +827,38 @@
     return data.result;
   }
 
-  function findTabContainer() {
-    const candidates = Array.from(document.querySelectorAll('div, nav, section'));
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      const txt = el.textContent || '';
-      if (txt.includes('10年分') && txt.includes('直近表示') && el.children.length >= 2 && el.offsetHeight < 120) {
-        return el;
+  function findTabRow() {
+    const els = Array.from(document.querySelectorAll('div, nav, section'));
+    let best = null;
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i];
+      const txt = (el.textContent || '').trim();
+      if (txt.includes('10年分') && txt.includes('直近表示') && txt.length < 180) {
+        best = el;
       }
     }
-    return null;
+    return best ? (best.parentElement || best) : null;
   }
 
   function mountInlineTabs() {
-    const container = findTabContainer();
-    if (!container || document.getElementById('nikkiInlineActions')) return;
+    const wrap = document.getElementById('nikkiInlineActions') || createInlineActions();
+    const row = findTabRow();
 
-    Array.from(container.querySelectorAll('button, a')).forEach(function(btn) {
-      const t = (btn.textContent || '').trim();
-      if (t.includes('レストラン検索') || t === '同行者') {
-        btn.style.display = 'none';
+    if (row) {
+      row.classList.add('nikki-tab-row');
+      Array.from(row.querySelectorAll('button, a')).forEach(function(btn) {
+        const t = (btn.textContent || '').trim();
+        if (t.includes('レストラン検索') || t === '同行者') {
+          btn.style.display = 'none';
+        }
+      });
+      if (wrap.parentElement !== row) {
+        row.appendChild(wrap);
       }
-    });
+    }
+  }
 
-    container.style.display = 'flex';
-    container.style.alignItems = 'center';
-    container.style.flexWrap = 'wrap';
-    container.style.gap = '6px';
-
+  function createInlineActions() {
     const wrap = document.createElement('div');
     wrap.id = 'nikkiInlineActions';
     wrap.className = 'nikki-inline-actions';
@@ -820,22 +867,47 @@
     searchBtn.type = 'button';
     searchBtn.className = 'nikki-tab-btn';
     searchBtn.textContent = '検索';
-    searchBtn.addEventListener('click', openSearchHub);
+    searchBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      closeGearMenu();
+      openSearchHub();
+    });
 
     const gearBtn = document.createElement('button');
+    gearBtn.id = 'gearMenuBtn';
     gearBtn.type = 'button';
     gearBtn.className = 'nikki-tab-btn gear';
-    gearBtn.title = 'API設定';
-    gearBtn.setAttribute('aria-label', 'API設定');
+    gearBtn.title = 'メニュー';
+    gearBtn.setAttribute('aria-label', 'メニュー');
     gearBtn.textContent = '⚙';
-    gearBtn.addEventListener('click', function() {
-      const orig = document.getElementById('apiConfigBtn');
-      if (orig) orig.click();
+    gearBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      toggleGearMenu(gearBtn);
     });
 
     wrap.appendChild(searchBtn);
     wrap.appendChild(gearBtn);
-    container.appendChild(wrap);
+    return wrap;
+  }
+
+  function toggleGearMenu(anchorEl) {
+    const menu = document.getElementById('gearMenuPopover');
+    if (!menu) return;
+    if (menu.classList.contains('open')) {
+      closeGearMenu();
+      return;
+    }
+    const rect = anchorEl.getBoundingClientRect();
+    const menuWidth = 204;
+    const left = Math.max(10, Math.min(window.innerWidth - menuWidth - 10, rect.right - menuWidth));
+    menu.style.top = (rect.bottom + 6) + 'px';
+    menu.style.left = left + 'px';
+    menu.classList.add('open');
+  }
+
+  function closeGearMenu() {
+    const menu = document.getElementById('gearMenuPopover');
+    if (menu) menu.classList.remove('open');
   }
 
   function setSearchMode(mode) {
@@ -983,8 +1055,12 @@
   }
 
   window.addEventListener('DOMContentLoaded', function() {
-    mountInlineTabs();
-    setTimeout(mountInlineTabs, 400);
+    const gearMenu = document.createElement('div');
+    gearMenu.id = 'gearMenuPopover';
+    gearMenu.innerHTML =
+      '<button type="button" class="gear-menu-item" id="gearPeopleBtn">👥 同行者管理</button>' +
+      '<button type="button" class="gear-menu-item" id="gearApiBtn">🔌 GAS API 接続設定</button>';
+    document.body.appendChild(gearMenu);
 
     const hub = document.createElement('div');
     hub.id = 'searchHubOverlay';
@@ -993,7 +1069,6 @@
         '<div class="people-head">' +
           '<h3>検索</h3>' +
           '<div class="people-head-actions">' +
-            '<button type="button" id="hubOpenPeopleBtn">同行者管理</button>' +
             '<button type="button" id="hubCloseBtn">閉じる</button>' +
           '</div>' +
         '</div>' +
@@ -1049,11 +1124,27 @@
       '</div>';
     document.body.appendChild(pm);
 
-    document.getElementById('hubCloseBtn').addEventListener('click', closeSearchHub);
-    document.getElementById('hubOpenPeopleBtn').addEventListener('click', function() {
-      closeSearchHub();
+    mountInlineTabs();
+    setTimeout(mountInlineTabs, 300);
+    setTimeout(mountInlineTabs, 1000);
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('#gearMenuPopover') && !e.target.closest('#gearMenuBtn')) {
+        closeGearMenu();
+      }
+    });
+
+    document.getElementById('gearPeopleBtn').addEventListener('click', function() {
+      closeGearMenu();
       openPeopleModal(false);
     });
+    document.getElementById('gearApiBtn').addEventListener('click', function() {
+      closeGearMenu();
+      const orig = document.getElementById('apiConfigBtn');
+      if (orig) orig.click();
+    });
+
+    document.getElementById('hubCloseBtn').addEventListener('click', closeSearchHub);
     document.getElementById('modeCompanionBtn').addEventListener('click', function() { setSearchMode('companion'); });
     document.getElementById('modeRestaurantBtn').addEventListener('click', function() { setSearchMode('restaurant'); });
     document.getElementById('hubSearchExecBtn').addEventListener('click', runHubSearch);
