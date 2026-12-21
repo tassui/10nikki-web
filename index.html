@@ -96,7 +96,16 @@
         callGet({ action: 'entries', date: dateStr }).then(onOk).catch(onErr);
       },
       getRecentEntries: function(endDate, days) {
-        callGet({ action: 'recent', endDate: endDate, days: days }).then(onOk).catch(onErr);
+        callGet({ action: 'recent', endDate: endDate, days: days }).then(function(rows) {
+          try {
+            window.__nikkiRecentCompanions = window.__nikkiRecentCompanions || {};
+            (rows || []).forEach(function(r) {
+              if (r && r.date) window.__nikkiRecentCompanions[String(r.date).slice(0, 10)] = String(r.companions || '').trim();
+            });
+          } catch (_) {}
+          if (typeof window.__nikkiDecorateCards === 'function') setTimeout(window.__nikkiDecorateCards, 50);
+          return onOk(rows);
+        }).catch(onErr);
       },
       searchByCompanion: function(q) {
         callGet({ action: 'companion', q: q }).then(onOk).catch(onErr);
@@ -1609,6 +1618,13 @@
     };
   }
 
+  function parseList(val) {
+    return String(val || '')
+      .split(/[,、，]/)
+      .map(function(s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
   function findCompanionInput() {
     const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])'));
     return inputs.find(function(el) {
@@ -1616,13 +1632,6 @@
       const ph = (el.placeholder || '') + ' ' + (el.name || '') + ' ' + (el.id || '');
       return /貴子|同行|companion/i.test(ph);
     }) || null;
-  }
-
-  function parseList(val) {
-    return String(val || '')
-      .split(/[,、，]/)
-      .map(function(s) { return s.trim(); })
-      .filter(Boolean);
   }
 
   function syncChipStates(inputEl, wrapEl) {
@@ -1636,6 +1645,8 @@
     const inputEl = findCompanionInput();
     if (!inputEl) return;
 
+    // 入力欄の直後にある既存の「貴子」だけのプリセット要素があれば隠して統合
+    const nextEl = inputEl.nextElementSibling;
     let wrap = document.getElementById('nikkiPeoplePresets');
     if (!wrap) {
       wrap = document.createElement('div');
@@ -1643,10 +1654,13 @@
       wrap.className = 'nikki-people-presets';
       inputEl.insertAdjacentElement('afterend', wrap);
     }
+    if (nextEl && nextEl !== wrap && nextEl.textContent && nextEl.textContent.trim() === '貴子' && nextEl.children.length <= 2) {
+      nextEl.style.display = 'none';
+    }
 
     const names = [];
     const seen = new Set();
-    ['貴子'].concat((people || []).map(function(p) { return p.name; })).forEach(function(n) {
+    ['貴子'].concat((people || []).map(function(p) { return p && p.name; })).forEach(function(n) {
       const t = String(n || '').trim();
       if (t && !seen.has(t)) {
         seen.add(t);
@@ -1654,31 +1668,39 @@
       }
     });
 
-    wrap.innerHTML = names.map(function(name) {
-      return '<button type="button" class="nikki-preset-chip" data-name="' + name.replace(/"/g, '&quot;') + '">' + name + '</button>';
-    }).join('');
+    const sig = names.join('|');
+    if (wrap.dataset.sig !== sig) {
+      wrap.dataset.sig = sig;
+      wrap.innerHTML = names.map(function(name) {
+        return '<button type="button" class="nikki-preset-chip" data-name="' + name.replace(/"/g, '&quot;') + '">' + name.replace(/</g, '&lt;') + '</button>';
+      }).join('');
 
-    wrap.querySelectorAll('.nikki-preset-chip').forEach(function(chip) {
-      chip.addEventListener('click', function() {
-        const name = chip.dataset.name;
-        const list = parseList(inputEl.value);
-        const idx = list.indexOf(name);
-        if (idx >= 0) list.splice(idx, 1);
-        else list.push(name);
-        inputEl.value = list.join(', ');
-        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-        syncChipStates(inputEl, wrap);
+      wrap.querySelectorAll('.nikki-preset-chip').forEach(function(chip) {
+        chip.addEventListener('click', function() {
+          const name = chip.dataset.name;
+          const list = parseList(inputEl.value);
+          const idx = list.indexOf(name);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(name);
+          inputEl.value = list.join(', ');
+          inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+          syncChipStates(inputEl, wrap);
+        });
       });
-    });
+    }
 
-    inputEl.addEventListener('input', function() { syncChipStates(inputEl, wrap); });
+    if (!inputEl.dataset.presetBound) {
+      inputEl.dataset.presetBound = '1';
+      inputEl.addEventListener('input', function() { syncChipStates(inputEl, wrap); });
+    }
     syncChipStates(inputEl, wrap);
   }
 
   async function fetchAndCachePeople() {
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
-      if (Array.isArray(cached) && cached.length) renderPresetChips(cached);
+      if (Array.isArray(cached)) renderPresetChips(cached);
     } catch (_) {}
 
     const cfg = getCfg();
@@ -1697,54 +1719,72 @@
   }
 
   function decorateRecentCards() {
-    const cards = Array.from(document.querySelectorAll('div, article, section')).filter(function(el) {
-      if (el.closest('#peopleModalOverlay') || el.closest('#searchHubOverlay') || el.closest('#apiModalOverlay')) return false;
-      const txt = el.textContent || '';
-      return /d{4}-d{2}-d{2}/.test(txt) && txt.includes('編集') && el.children.length >= 2 && el.children.length <= 6 && el.offsetHeight > 80 && el.offsetHeight < 520;
-    });
+    const map = window.__nikkiRecentCompanions || {};
+    const candidates = Array.from(document.querySelectorAll('div, article, section'));
 
-    cards.forEach(function(card) {
-      if (card.dataset.compDecorated) return;
-      const text = card.textContent || '';
-      // 既存の「山根、長井ちゃん、...」のような末尾行または data-companions を拾う
-      const compAttr = card.getAttribute('data-companions') || '';
-      let names = parseList(compAttr);
+    candidates.forEach(function(el) {
+      if (el.closest('#peopleModalOverlay') || el.closest('#searchHubOverlay') || el.closest('#apiModalOverlay')) return;
+      const txt = el.textContent || '';
+      const m = txt.match(/(d{4}-d{2}-d{2})/);
+      if (!m || !txt.includes('編集')) return;
+      // 子要素に別の日付カードが含まれていない「末端カード」だけを対象にする
+      const hasNestedCard = Array.from(el.children).some(function(ch) {
+        return /d{4}-d{2}-d{2}/.test(ch.textContent || '') && (ch.textContent || '').includes('編集');
+      });
+      if (hasNestedCard) return;
+
+      const dateKey = m[1];
+      let names = parseList(map[dateKey] || '');
       if (!names.length) {
-        const lines = card.innerText.split('
+        const lines = (el.innerText || '').split('
 ').map(function(l) { return l.trim(); }).filter(Boolean);
         const last = lines[lines.length - 1] || '';
-        if (last.includes('、') && !last.includes('！') && last.length < 90) {
+        if (last.includes('、') && !last.includes('！') && last.length < 100) {
           names = parseList(last);
         }
       }
       if (!names.length) return;
 
-      const badgeRow = document.createElement('div');
-      badgeRow.className = 'nikki-card-companions';
-      badgeRow.innerHTML = names.map(function(n) {
-        return '<span class="nikki-comp-badge">👥 ' + n.replace(/</g, '&lt;') + '</span>';
-      }).join('');
-
-      const editBtn = Array.from(card.querySelectorAll('button')).find(function(b) {
-        return (b.textContent || '').trim() === '編集';
-      });
-      if (editBtn && editBtn.parentElement) {
-        editBtn.parentElement.insertAdjacentElement('afterend', badgeRow);
-      } else {
-        card.prepend(badgeRow);
+      const sig = names.join(',');
+      let badgeRow = el.querySelector('.nikki-card-companions');
+      if (!badgeRow) {
+        badgeRow = document.createElement('div');
+        badgeRow.className = 'nikki-card-companions';
+        const editBtn = Array.from(el.querySelectorAll('button')).find(function(b) {
+          return (b.textContent || '').trim() === '編集';
+        });
+        if (editBtn && editBtn.parentElement && editBtn.parentElement !== el) {
+          editBtn.parentElement.insertAdjacentElement('afterend', badgeRow);
+        } else {
+          el.prepend(badgeRow);
+        }
       }
-      card.dataset.compDecorated = '1';
+      if (badgeRow.dataset.sig !== sig) {
+        badgeRow.dataset.sig = sig;
+        badgeRow.innerHTML = names.map(function(n) {
+          return '<span class="nikki-comp-badge">👥 ' + n.replace(/</g, '&lt;') + '</span>';
+        }).join('');
+      }
     });
   }
+
+  window.__nikkiDecorateCards = decorateRecentCards;
 
   window.addEventListener('DOMContentLoaded', function() {
     fetchAndCachePeople();
     decorateRecentCards();
-    const obs = new MutationObserver(function() {
-      renderPresetChips(JSON.parse(localStorage.getItem(CACHE_KEY) || '[]'));
+    setTimeout(function() {
+      try { renderPresetChips(JSON.parse(localStorage.getItem(CACHE_KEY) || '[]')); } catch (_) {}
       decorateRecentCards();
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
+    }, 600);
+    setTimeout(decorateRecentCards, 1800);
+  });
+
+  // 同行者管理モーダルを閉じたあとにもプリセットを最新化
+  document.addEventListener('click', function(e) {
+    if (e.target && (e.target.id === 'pCloseBtn' || e.target.id === 'pSaveBtn')) {
+      setTimeout(fetchAndCachePeople, 400);
+    }
   });
 })();
 </script>
