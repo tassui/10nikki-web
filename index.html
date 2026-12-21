@@ -1017,13 +1017,41 @@
       return;
     }
     listEl.innerHTML = filtered.map(function(p, idx) {
-      const info = formatAgeAndGrade(p);
-      const sub = [p.aliases ? '別名: ' + p.aliases : '', info].filter(Boolean).join(' ・ ');
+      const y = Number((p.birthYear || '').trim());
+      const m = Number((p.birthMonth || '').trim()) || 0;
+      const d = Number((p.birthDay || '').trim()) || 0;
+      const now = new Date();
+      const curSY = schoolYearOf(now.getFullYear(), now.getMonth() + 1);
+      const metaParts = [];
+
+      const age = currentAge(y, m, d, now);
+      if (y && age !== null && age >= 0 && age < 130) {
+        metaParts.push('現在' + age + '歳' + (m && d ? '' : '目安'));
+      }
+      if (y) {
+        metaParts.push(y + '年' + (m ? m + '月' : '') + (d ? d + '日' : ''));
+      }
+      if (y) {
+        const reachAge = curSY - y;
+        if (reachAge >= 0 && reachAge < 130) {
+          metaParts.push(curSY + '年度到達' + reachAge + '歳');
+        }
+      }
+      if (y && m) {
+        const diff = schoolYearOf(BASE_YEAR, BASE_MONTH) - schoolYearOf(y, m);
+        if (diff > 0) metaParts.push(diff + '学年上');
+        else if (diff < 0) metaParts.push(Math.abs(diff) + '学年下');
+        else metaParts.push('同級生');
+      }
+
+      const aliasLine = p.aliases ? '別名: ' + p.aliases : '';
+      const metaLine = metaParts.join(' / ');
       const activeClass = (editingOrigName && editingOrigName === p.name) ? ' active' : '';
       return (
         '<div class="people-item' + activeClass + '" data-idx="' + idx + '">' +
           '<div class="people-item-name">' + escapeHtml(p.name) + '</div>' +
-          (sub ? '<div class="people-item-sub">' + escapeHtml(sub) + '</div>' : '') +
+          (aliasLine ? '<div class="people-item-sub">' + escapeHtml(aliasLine) + '</div>' : '') +
+          (metaLine ? '<div class="people-item-sub">' + escapeHtml(metaLine) + '</div>' : '') +
           (p.memo ? '<div class="people-item-memo">' + escapeHtml(p.memo) + '</div>' : '') +
         '</div>'
       );
