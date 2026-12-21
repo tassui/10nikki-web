@@ -1557,6 +1557,197 @@
   });
 })();
 </script>
+<style id="preset-comp-css">
+  .nikki-people-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .nikki-preset-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd7e2;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .nikki-preset-chip.active {
+    background: #2c3e50;
+    color: #fff;
+    border-color: #2c3e50;
+  }
+  .nikki-card-companions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 6px 0 8px;
+  }
+  .nikki-comp-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 11px;
+    font-weight: 600;
+  }
+</style>
+<script id="preset-comp-js">
+(function() {
+  const URL_KEY = 'nikki_api_url';
+  const TOKEN_KEY = 'nikki_api_token';
+  const CACHE_KEY = 'nikki_people_cache_v1';
+
+  function getCfg() {
+    return {
+      url: localStorage.getItem(URL_KEY) || '',
+      token: localStorage.getItem(TOKEN_KEY) || ''
+    };
+  }
+
+  function findCompanionInput() {
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])'));
+    return inputs.find(function(el) {
+      if (el.closest('#peopleModalOverlay') || el.closest('#searchHubOverlay') || el.closest('#apiModalOverlay')) return false;
+      const ph = (el.placeholder || '') + ' ' + (el.name || '') + ' ' + (el.id || '');
+      return /貴子|同行|companion/i.test(ph);
+    }) || null;
+  }
+
+  function parseList(val) {
+    return String(val || '')
+      .split(/[,、，]/)
+      .map(function(s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
+  function syncChipStates(inputEl, wrapEl) {
+    const current = new Set(parseList(inputEl.value));
+    wrapEl.querySelectorAll('.nikki-preset-chip').forEach(function(chip) {
+      chip.classList.toggle('active', current.has(chip.dataset.name));
+    });
+  }
+
+  function renderPresetChips(people) {
+    const inputEl = findCompanionInput();
+    if (!inputEl) return;
+
+    let wrap = document.getElementById('nikkiPeoplePresets');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'nikkiPeoplePresets';
+      wrap.className = 'nikki-people-presets';
+      inputEl.insertAdjacentElement('afterend', wrap);
+    }
+
+    const names = [];
+    const seen = new Set();
+    ['貴子'].concat((people || []).map(function(p) { return p.name; })).forEach(function(n) {
+      const t = String(n || '').trim();
+      if (t && !seen.has(t)) {
+        seen.add(t);
+        names.push(t);
+      }
+    });
+
+    wrap.innerHTML = names.map(function(name) {
+      return '<button type="button" class="nikki-preset-chip" data-name="' + name.replace(/"/g, '&quot;') + '">' + name + '</button>';
+    }).join('');
+
+    wrap.querySelectorAll('.nikki-preset-chip').forEach(function(chip) {
+      chip.addEventListener('click', function() {
+        const name = chip.dataset.name;
+        const list = parseList(inputEl.value);
+        const idx = list.indexOf(name);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(name);
+        inputEl.value = list.join(', ');
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        syncChipStates(inputEl, wrap);
+      });
+    });
+
+    inputEl.addEventListener('input', function() { syncChipStates(inputEl, wrap); });
+    syncChipStates(inputEl, wrap);
+  }
+
+  async function fetchAndCachePeople() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
+      if (Array.isArray(cached) && cached.length) renderPresetChips(cached);
+    } catch (_) {}
+
+    const cfg = getCfg();
+    if (!cfg.url) return;
+    try {
+      const u = new URL(cfg.url);
+      u.searchParams.set('action', 'people');
+      if (cfg.token) u.searchParams.set('token', cfg.token);
+      const res = await fetch(u.toString());
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.rows)) {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data.rows));
+        renderPresetChips(data.rows);
+      }
+    } catch (_) {}
+  }
+
+  function decorateRecentCards() {
+    const cards = Array.from(document.querySelectorAll('div, article, section')).filter(function(el) {
+      if (el.closest('#peopleModalOverlay') || el.closest('#searchHubOverlay') || el.closest('#apiModalOverlay')) return false;
+      const txt = el.textContent || '';
+      return /d{4}-d{2}-d{2}/.test(txt) && txt.includes('編集') && el.children.length >= 2 && el.children.length <= 6 && el.offsetHeight > 80 && el.offsetHeight < 520;
+    });
+
+    cards.forEach(function(card) {
+      if (card.dataset.compDecorated) return;
+      const text = card.textContent || '';
+      // 既存の「山根、長井ちゃん、...」のような末尾行または data-companions を拾う
+      const compAttr = card.getAttribute('data-companions') || '';
+      let names = parseList(compAttr);
+      if (!names.length) {
+        const lines = card.innerText.split('
+').map(function(l) { return l.trim(); }).filter(Boolean);
+        const last = lines[lines.length - 1] || '';
+        if (last.includes('、') && !last.includes('！') && last.length < 90) {
+          names = parseList(last);
+        }
+      }
+      if (!names.length) return;
+
+      const badgeRow = document.createElement('div');
+      badgeRow.className = 'nikki-card-companions';
+      badgeRow.innerHTML = names.map(function(n) {
+        return '<span class="nikki-comp-badge">👥 ' + n.replace(/</g, '&lt;') + '</span>';
+      }).join('');
+
+      const editBtn = Array.from(card.querySelectorAll('button')).find(function(b) {
+        return (b.textContent || '').trim() === '編集';
+      });
+      if (editBtn && editBtn.parentElement) {
+        editBtn.parentElement.insertAdjacentElement('afterend', badgeRow);
+      } else {
+        card.prepend(badgeRow);
+      }
+      card.dataset.compDecorated = '1';
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', function() {
+    fetchAndCachePeople();
+    decorateRecentCards();
+    const obs = new MutationObserver(function() {
+      renderPresetChips(JSON.parse(localStorage.getItem(CACHE_KEY) || '[]'));
+      decorateRecentCards();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
 </head>
 <body>
   <div class="container">
