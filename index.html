@@ -1,6 +1,162 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<style id="api-bridge-css">
+  #apiConfigBtn {
+    position: fixed; right: 12px; bottom: 12px; z-index: 9999;
+    padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd7e2;
+    background: #fff; color: #2c3e50; font-size: 12px; font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12); cursor: pointer;
+  }
+  #apiModalOverlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    z-index: 10000; align-items: center; justify-content: center; padding: 16px;
+  }
+  #apiModalOverlay.open { display: flex; }
+  #apiModalBox {
+    background: #fff; border-radius: 12px; padding: 18px; width: 100%; max-width: 420px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2); font-family: sans-serif;
+  }
+  #apiModalBox h3 { margin: 0 0 10px; font-size: 16px; color: #2c3e50; }
+  #apiModalBox label { display: block; font-size: 12px; color: #555; margin: 10px 0 4px; }
+  #apiModalBox input {
+    width: 100%; box-sizing: border-box; padding: 8px 10px;
+    border: 1px solid #ccc; border-radius: 8px; font-size: 13px;
+  }
+  #apiModalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #apiModalActions button {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid #ccc;
+    background: #f5f5f5; cursor: pointer; font-size: 13px;
+  }
+  #apiModalActions #apiSaveBtn { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+</style>
+<script id="api-bridge-js">
+(function() {
+  const URL_KEY = 'nikki_api_url';
+  const TOKEN_KEY = 'nikki_api_token';
+
+  function getCfg() {
+    return {
+      url: localStorage.getItem(URL_KEY) || '',
+      token: localStorage.getItem(TOKEN_KEY) || ''
+    };
+  }
+
+  function openModal() {
+    const cfg = getCfg();
+    const u = document.getElementById('apiUrlInput');
+    const t = document.getElementById('apiTokenInput');
+    if (u) u.value = cfg.url;
+    if (t) t.value = cfg.token;
+    const ov = document.getElementById('apiModalOverlay');
+    if (ov) ov.classList.add('open');
+  }
+
+  function closeModal() {
+    const ov = document.getElementById('apiModalOverlay');
+    if (ov) ov.classList.remove('open');
+  }
+
+  async function callGet(params) {
+    const cfg = getCfg();
+    if (!cfg.url) { openModal(); throw new Error('API URLが未設定です。右下の「API設定」から入力してください。'); }
+    const u = new URL(cfg.url);
+    Object.keys(params || {}).forEach(function(k) {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+        u.searchParams.set(k, params[k]);
+      }
+    });
+    if (cfg.token) u.searchParams.set('token', cfg.token);
+    const res = await fetch(u.toString());
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'API error');
+    return data.rows;
+  }
+
+  async function callPost(payload) {
+    const cfg = getCfg();
+    if (!cfg.url) { openModal(); throw new Error('API URLが未設定です。右下の「API設定」から入力してください。'); }
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({}, payload, { token: cfg.token }))
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Save error');
+    return data.result;
+  }
+
+  function createRunner() {
+    let onOk = function() {};
+    let onErr = function(e) { console.error(e); };
+    const runner = {
+      withSuccessHandler: function(fn) { onOk = fn; return runner; },
+      withFailureHandler: function(fn) { onErr = fn; return runner; },
+      getEntriesByDate: function(dateStr) {
+        callGet({ action: 'entries', date: dateStr }).then(onOk).catch(onErr);
+      },
+      getRecentEntries: function(endDate, days) {
+        callGet({ action: 'recent', endDate: endDate, days: days }).then(onOk).catch(onErr);
+      },
+      searchByCompanion: function(q) {
+        callGet({ action: 'companion', q: q }).then(onOk).catch(onErr);
+      },
+      saveEntry: function(dateStr, body, restoTags, restoShop, companions) {
+        callPost({
+          action: 'save',
+          date: dateStr,
+          body: body,
+          restoTags: restoTags || '',
+          restoShop: restoShop || '',
+          companions: companions || ''
+        }).then(onOk).catch(onErr);
+      }
+    };
+    return runner;
+  }
+
+  if (!window.google) window.google = {};
+  if (!window.google.script) window.google.script = {};
+  Object.defineProperty(window.google.script, 'run', {
+    get: function() { return createRunner(); }
+  });
+
+  window.addEventListener('DOMContentLoaded', function() {
+    const btn = document.createElement('button');
+    btn.id = 'apiConfigBtn';
+    btn.type = 'button';
+    btn.textContent = 'API設定';
+    btn.addEventListener('click', openModal);
+    document.body.appendChild(btn);
+
+    const ov = document.createElement('div');
+    ov.id = 'apiModalOverlay';
+    ov.innerHTML =
+      '<div id="apiModalBox">' +
+        '<h3>GAS API 接続設定</h3>' +
+        '<label>GAS Webアプリ URL</label>' +
+        '<input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">' +
+        '<label>APIトークン（NIKKI_API_TOKEN）</label>' +
+        '<input id="apiTokenInput" type="password" placeholder="未設定なら空欄">' +
+        '<div id="apiModalActions">' +
+          '<button type="button" id="apiCancelBtn">閉じる</button>' +
+          '<button type="button" id="apiSaveBtn">保存して再読込</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+
+    document.getElementById('apiCancelBtn').addEventListener('click', closeModal);
+    document.getElementById('apiSaveBtn').addEventListener('click', function() {
+      localStorage.setItem(URL_KEY, document.getElementById('apiUrlInput').value.trim());
+      localStorage.setItem(TOKEN_KEY, document.getElementById('apiTokenInput').value.trim());
+      closeModal();
+      location.reload();
+    });
+
+    if (!getCfg().url) openModal();
+  });
+})();
+</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>10年日記</title>
