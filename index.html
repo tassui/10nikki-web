@@ -521,54 +521,167 @@
   @media (max-width: 600px){.date-controls{width:100%}.date-controls input[type="date"]{flex:1;min-width:0;font-size:16px;min-height:44px}button.icon-btn,button.secondary,button.primary,.mode-btn{min-height:42px;font-size:14px}.card-title{font-size:16.5px}.daily-body{font-size:16px}}
 </style>
 <style id="people-ui-css">
-  #apiConfigBtn, #peopleManageBtn { display: none !important; }
-  #topToolbar {
-    position: fixed; top: 10px; right: 12px; z-index: 9999;
-    display: flex; align-items: center; gap: 6px;
+  #topToolbar, #apiConfigBtn, #peopleManageBtn { display: none !important; }
+
+  .nikki-inline-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
   }
-  .top-tool-btn {
-    height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #cbd7e2;
-    background: rgba(255,255,255,0.95); color: #2c3e50; font-size: 12px; font-weight: 600;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer; display: inline-flex;
-    align-items: center; justify-content: center;
+  .nikki-tab-btn {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid #cbd7e2;
+    background: #fff;
+    color: #2c3e50;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
   }
-  .top-tool-btn.icon-only { width: 32px; padding: 0; font-size: 15px; }
-  #peopleModalOverlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-    z-index: 10001; align-items: center; justify-content: center; padding: 14px;
+  .nikki-tab-btn.gear {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
   }
-  #peopleModalOverlay.open { display: flex; }
+
+  #searchHubOverlay, #peopleModalOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 10001;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  #searchHubOverlay.open, #peopleModalOverlay.open { display: flex; }
+
+  #searchHubBox {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 85vh;
+    overflow: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    font-family: sans-serif;
+    color: #2c3e50;
+  }
+  .search-mode-tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+  .search-mode-tabs button {
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .search-mode-tabs button.active {
+    background: #2c3e50;
+    color: #fff;
+    border-color: #2c3e50;
+  }
+  .search-row { display: flex; gap: 8px; }
+  .search-row input {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .search-results {
+    margin-top: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    max-height: 300px;
+    overflow: auto;
+  }
+  .search-result-item {
+    padding: 9px 11px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13px;
+  }
+  .search-result-meta { font-size: 11px; color: #64748b; margin-bottom: 2px; }
+
   #peopleModalBox {
-    background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 720px;
-    max-height: 88vh; overflow: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.22);
-    font-family: sans-serif; color: #2c3e50;
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    width: 100%;
+    max-width: 740px;
+    max-height: 88vh;
+    overflow: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    font-family: sans-serif;
+    color: #2c3e50;
   }
-  .people-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .people-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
   .people-head h3 { margin: 0; font-size: 17px; }
-  .people-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; }
+  .people-head-actions { display: flex; gap: 8px; align-items: center; }
+  .people-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 14px; }
   @media (max-width: 680px) { .people-grid { grid-template-columns: 1fr; } }
-  .people-list { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; max-height: 380px; overflow: auto; }
+  .people-list {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 8px;
+    max-height: 380px;
+    overflow: auto;
+  }
   .people-item {
-    padding: 8px 10px; border-radius: 8px; border-bottom: 1px solid #f1f5f9;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border-bottom: 1px solid #f1f5f9;
     cursor: pointer;
   }
-  .people-item:hover { background: #f8fafc; }
+  .people-item:hover, .people-item.active { background: #f1f5f9; }
   .people-item-name { font-weight: 700; font-size: 14px; }
   .people-item-sub { font-size: 11px; color: #475569; margin-top: 2px; }
   .people-item-memo { font-size: 12px; color: #334155; margin-top: 4px; white-space: pre-wrap; }
   .people-form label { display: block; font-size: 12px; color: #475569; margin: 8px 0 3px; }
   .people-form input, .people-form textarea {
-    width: 100%; box-sizing: border-box; padding: 7px 9px;
-    border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
   }
   .birth-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
   .people-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .people-actions button {
-    padding: 7px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
-    background: #f8fafc; cursor: pointer; font-size: 13px;
+  .people-actions button, .people-head-actions button {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 13px;
   }
-  .people-actions .primary { background: #2c3e50; color: #fff; border-color: #2c3e50; }
-  .people-actions .danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+  .people-actions .primary, .people-head-actions .primary {
+    background: #2c3e50;
+    color: #fff;
+    border-color: #2c3e50;
+  }
+  .people-actions .danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fef2f2;
+  }
   .people-status { font-size: 12px; color: #0f766e; margin-top: 8px; min-height: 18px; }
 </style>
 <script id="people-ui-js">
@@ -577,16 +690,24 @@
   const TOKEN_KEY = 'nikki_api_token';
   const BASE_YEAR = 1983;
   const BASE_MONTH = 5;
-  const BASE_DAY = 15;
 
   let peopleCache = [];
   let editingOrigName = '';
+  let searchMode = 'companion'; // 'companion' | 'restaurant'
 
   function getCfg() {
     return {
       url: localStorage.getItem(URL_KEY) || '',
       token: localStorage.getItem(TOKEN_KEY) || ''
     };
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   function schoolYearOf(year, month) {
@@ -603,10 +724,8 @@
     const m = Number(month);
     const d = Number(day);
     if (m) {
-      const curM = now.getMonth() + 1;
-      const curD = now.getDate();
+      const curMD = (now.getMonth() + 1) * 100 + now.getDate();
       const targetMD = m * 100 + (d || 1);
-      const curMD = curM * 100 + curD;
       if (curMD < targetMD) age -= 1;
     }
     return age;
@@ -617,32 +736,20 @@
     const m = Number((p.birthMonth || '').trim()) || 0;
     const d = Number((p.birthDay || '').trim()) || 0;
     if (!y) return '';
-
     const now = new Date();
-    const curSchoolYear = schoolYearOf(now.getFullYear(), now.getMonth() + 1);
+    const curSY = schoolYearOf(now.getFullYear(), now.getMonth() + 1);
     const parts = [];
-
-    const birthLabel = [
-      y + '年',
-      m ? m + '月' : '',
-      d ? d + '日' : ''
-    ].join('');
-    parts.push(birthLabel);
-
+    parts.push(y + '年' + (m ? m + '月' : '') + (d ? d + '日' : ''));
     const age = currentAge(y, m, d, now);
     if (age !== null && age >= 0 && age < 130) {
       parts.push('現在' + age + '歳' + (m && d ? '' : '目安'));
     }
-
-    const reachAge = curSchoolYear - y;
+    const reachAge = curSY - y;
     if (reachAge >= 0 && reachAge < 130) {
-      parts.push(curSchoolYear + '年度到達' + reachAge + '歳');
+      parts.push(curSY + '年度到達' + reachAge + '歳');
     }
-
     if (m) {
-      const baseSY = schoolYearOf(BASE_YEAR, BASE_MONTH);
-      const targetSY = schoolYearOf(y, m);
-      const diff = baseSY - targetSY; // 正なら相手が年上（先輩）、負なら年下（後輩）
+      const diff = schoolYearOf(BASE_YEAR, BASE_MONTH) - schoolYearOf(y, m);
       if (diff > 0) parts.push(diff + '学年上');
       else if (diff < 0) parts.push(Math.abs(diff) + '学年下');
       else parts.push('同級生');
@@ -650,11 +757,13 @@
     return parts.join(' / ');
   }
 
-  async function apiPeopleGet() {
+  async function apiGet(params) {
     const cfg = getCfg();
-    if (!cfg.url) throw new Error('先に右上の歯車からGAS URLを設定してください。');
+    if (!cfg.url) throw new Error('先に右上の⚙からGAS URLを設定してください。');
     const u = new URL(cfg.url);
-    u.searchParams.set('action', 'people');
+    Object.keys(params || {}).forEach(function(k) {
+      if (params[k] !== undefined && params[k] !== '') u.searchParams.set(k, params[k]);
+    });
     if (cfg.token) u.searchParams.set('token', cfg.token);
     const res = await fetch(u.toString());
     const data = await res.json();
@@ -662,9 +771,9 @@
     return data.rows || [];
   }
 
-  async function apiPeoplePost(payload) {
+  async function apiPost(payload) {
     const cfg = getCfg();
-    if (!cfg.url) throw new Error('先に右上の歯車からGAS URLを設定してください。');
+    if (!cfg.url) throw new Error('先に右上の⚙からGAS URLを設定してください。');
     const res = await fetch(cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -673,6 +782,120 @@
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || '保存失敗');
     return data.result;
+  }
+
+  function findTabContainer() {
+    const candidates = Array.from(document.querySelectorAll('div, nav, section'));
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      const txt = el.textContent || '';
+      if (txt.includes('10年分') && txt.includes('直近表示') && el.children.length >= 2 && el.offsetHeight < 120) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function mountInlineTabs() {
+    const container = findTabContainer();
+    if (!container || document.getElementById('nikkiInlineActions')) return;
+
+    Array.from(container.querySelectorAll('button, a')).forEach(function(btn) {
+      const t = (btn.textContent || '').trim();
+      if (t.includes('レストラン検索') || t === '同行者') {
+        btn.style.display = 'none';
+      }
+    });
+
+    container.style.display = 'flex';
+    container.style.alignItems = 'center';
+    container.style.flexWrap = 'wrap';
+    container.style.gap = '6px';
+
+    const wrap = document.createElement('div');
+    wrap.id = 'nikkiInlineActions';
+    wrap.className = 'nikki-inline-actions';
+
+    const searchBtn = document.createElement('button');
+    searchBtn.type = 'button';
+    searchBtn.className = 'nikki-tab-btn';
+    searchBtn.textContent = '検索';
+    searchBtn.addEventListener('click', openSearchHub);
+
+    const gearBtn = document.createElement('button');
+    gearBtn.type = 'button';
+    gearBtn.className = 'nikki-tab-btn gear';
+    gearBtn.title = 'API設定';
+    gearBtn.setAttribute('aria-label', 'API設定');
+    gearBtn.textContent = '⚙';
+    gearBtn.addEventListener('click', function() {
+      const orig = document.getElementById('apiConfigBtn');
+      if (orig) orig.click();
+    });
+
+    wrap.appendChild(searchBtn);
+    wrap.appendChild(gearBtn);
+    container.appendChild(wrap);
+  }
+
+  function setSearchMode(mode) {
+    searchMode = mode;
+    document.getElementById('modeCompanionBtn').classList.toggle('active', mode === 'companion');
+    document.getElementById('modeRestaurantBtn').classList.toggle('active', mode === 'restaurant');
+    const inp = document.getElementById('hubSearchInput');
+    inp.placeholder = mode === 'companion' ? '同行者名を入力（例: 貴子）' : '店名・タグを入力（例: パトゥ, フレンチ）';
+    document.getElementById('hubSearchResults').innerHTML = '';
+  }
+
+  function openSearchHub() {
+    document.getElementById('searchHubOverlay').classList.add('open');
+    document.getElementById('hubSearchInput').focus();
+  }
+
+  function closeSearchHub() {
+    document.getElementById('searchHubOverlay').classList.remove('open');
+  }
+
+  async function runHubSearch() {
+    const q = document.getElementById('hubSearchInput').value.trim();
+    const out = document.getElementById('hubSearchResults');
+    if (!q) {
+      out.innerHTML = '<div class="search-result-item">キーワードを入力してください</div>';
+      return;
+    }
+    out.innerHTML = '<div class="search-result-item">検索中...</div>';
+    try {
+      let rows = [];
+      if (searchMode === 'companion') {
+        rows = await apiGet({ action: 'companion', q: q });
+      } else {
+        rows = await apiGet({ action: 'recent', endDate: '2026-12-31', days: 3650 });
+        const ql = q.toLowerCase();
+        rows = rows.filter(function(r) {
+          return (
+            String(r.restoShop || '').toLowerCase().includes(ql) ||
+            String(r.restoTags || '').toLowerCase().includes(ql) ||
+            String(r.restoText || '').toLowerCase().includes(ql)
+          );
+        });
+      }
+      if (!rows.length) {
+        out.innerHTML = '<div class="search-result-item">該当する記録がありません</div>';
+        return;
+      }
+      out.innerHTML = rows.slice(0, 80).map(function(r) {
+        const shop = r.restoShop ? ' / ' + r.restoShop : '';
+        const body = String(r.body || r.restoText || '').slice(0, 140);
+        return (
+          '<div class="search-result-item">' +
+            '<div class="search-result-meta">' + escapeHtml((r.date || '') + shop) + '</div>' +
+            '<div>' + escapeHtml(body) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    } catch (e) {
+      out.innerHTML = '<div class="search-result-item" style="color:#b91c1c;">' + escapeHtml(e.message) + '</div>';
+    }
   }
 
   function clearForm() {
@@ -684,10 +907,12 @@
     document.getElementById('pDay').value = '';
     document.getElementById('pMemo').value = '';
     document.getElementById('pDeleteBtn').style.display = 'none';
-    setStatus('新規追加モード');
+    document.querySelectorAll('.people-item').forEach(function(el) { el.classList.remove('active'); });
+    setPeopleStatus('新規追加モード（名前とメモを入力して保存）');
+    document.getElementById('pName').focus();
   }
 
-  function fillForm(person) {
+  function fillForm(person, rowEl) {
     editingOrigName = person.name;
     document.getElementById('pName').value = person.name || '';
     document.getElementById('pAliases').value = person.aliases || '';
@@ -696,25 +921,19 @@
     document.getElementById('pDay').value = person.birthDay || '';
     document.getElementById('pMemo').value = person.memo || '';
     document.getElementById('pDeleteBtn').style.display = 'inline-block';
-    setStatus('編集中: ' + person.name);
+    document.querySelectorAll('.people-item').forEach(function(el) { el.classList.remove('active'); });
+    if (rowEl) rowEl.classList.add('active');
+    setPeopleStatus('編集中: ' + person.name);
   }
 
-  function setStatus(msg, isErr) {
+  function setPeopleStatus(msg, isErr) {
     const el = document.getElementById('pStatus');
     if (!el) return;
     el.textContent = msg || '';
     el.style.color = isErr ? '#b91c1c' : '#0f766e';
   }
 
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function renderList(filterText) {
+  function renderPeopleList(filterText) {
     const q = (filterText || '').trim().toLowerCase();
     const listEl = document.getElementById('pList');
     const filtered = peopleCache.filter(function(p) {
@@ -728,8 +947,9 @@
     listEl.innerHTML = filtered.map(function(p, idx) {
       const info = formatAgeAndGrade(p);
       const sub = [p.aliases ? '別名: ' + p.aliases : '', info].filter(Boolean).join(' ・ ');
+      const activeClass = (editingOrigName && editingOrigName === p.name) ? ' active' : '';
       return (
-        '<div class="people-item" data-idx="' + idx + '">' +
+        '<div class="people-item' + activeClass + '" data-idx="' + idx + '">' +
           '<div class="people-item-name">' + escapeHtml(p.name) + '</div>' +
           (sub ? '<div class="people-item-sub">' + escapeHtml(sub) + '</div>' : '') +
           (p.memo ? '<div class="people-item-memo">' + escapeHtml(p.memo) + '</div>' : '') +
@@ -739,21 +959,23 @@
     Array.from(listEl.querySelectorAll('.people-item')).forEach(function(el) {
       el.addEventListener('click', function() {
         const idx = Number(el.getAttribute('data-idx'));
-        fillForm(filtered[idx]);
+        fillForm(filtered[idx], el);
       });
     });
   }
 
   async function refreshPeople() {
-    setStatus('読み込み中...');
-    peopleCache = await apiPeopleGet();
-    renderList(document.getElementById('pSearch').value);
-    setStatus(peopleCache.length + '人登録済み');
+    setPeopleStatus('読み込み中...');
+    peopleCache = await apiGet({ action: 'people' });
+    renderPeopleList(document.getElementById('pSearch').value);
+    setPeopleStatus(peopleCache.length + '人登録済み');
   }
 
-  function openPeopleModal() {
+  function openPeopleModal(startAsNew) {
     document.getElementById('peopleModalOverlay').classList.add('open');
-    refreshPeople().catch(function(e) { setStatus(e.message, true); });
+    refreshPeople().then(function() {
+      if (startAsNew) clearForm();
+    }).catch(function(e) { setPeopleStatus(e.message, true); });
   }
 
   function closePeopleModal() {
@@ -761,37 +983,42 @@
   }
 
   window.addEventListener('DOMContentLoaded', function() {
-    const bar = document.createElement('div');
-    bar.id = 'topToolbar';
+    mountInlineTabs();
+    setTimeout(mountInlineTabs, 400);
 
-    const peopleBtn = document.createElement('button');
-    peopleBtn.type = 'button';
-    peopleBtn.className = 'top-tool-btn';
-    peopleBtn.textContent = '同行者管理';
-    peopleBtn.addEventListener('click', openPeopleModal);
+    const hub = document.createElement('div');
+    hub.id = 'searchHubOverlay';
+    hub.innerHTML =
+      '<div id="searchHubBox">' +
+        '<div class="people-head">' +
+          '<h3>検索</h3>' +
+          '<div class="people-head-actions">' +
+            '<button type="button" id="hubOpenPeopleBtn">同行者管理</button>' +
+            '<button type="button" id="hubCloseBtn">閉じる</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="search-mode-tabs">' +
+          '<button type="button" id="modeCompanionBtn" class="active">同行者で検索</button>' +
+          '<button type="button" id="modeRestaurantBtn">レストランで検索</button>' +
+        '</div>' +
+        '<div class="search-row">' +
+          '<input id="hubSearchInput" type="text" placeholder="同行者名を入力（例: 貴子）">' +
+          '<button type="button" class="primary" id="hubSearchExecBtn" style="padding:7px 14px;border-radius:8px;border:1px solid #2c3e50;background:#2c3e50;color:#fff;cursor:pointer;">検索</button>' +
+        '</div>' +
+        '<div id="hubSearchResults" class="search-results"></div>' +
+      '</div>';
+    document.body.appendChild(hub);
 
-    const gearBtn = document.createElement('button');
-    gearBtn.type = 'button';
-    gearBtn.className = 'top-tool-btn icon-only';
-    gearBtn.title = 'API設定';
-    gearBtn.setAttribute('aria-label', 'API設定');
-    gearBtn.textContent = '⚙';
-    gearBtn.addEventListener('click', function() {
-      const orig = document.getElementById('apiConfigBtn');
-      if (orig) orig.click();
-    });
-
-    bar.appendChild(peopleBtn);
-    bar.appendChild(gearBtn);
-    document.body.appendChild(bar);
-
-    const ov = document.createElement('div');
-    ov.id = 'peopleModalOverlay';
-    ov.innerHTML =
+    const pm = document.createElement('div');
+    pm.id = 'peopleModalOverlay';
+    pm.innerHTML =
       '<div id="peopleModalBox">' +
         '<div class="people-head">' +
           '<h3>同行者・プロフィール管理 <span style="font-size:11px;font-weight:400;color:#64748b;">(基準: 1983/5/15 達矢)</span></h3>' +
-          '<button type="button" id="pCloseBtn">閉じる</button>' +
+          '<div class="people-head-actions">' +
+            '<button type="button" class="primary" id="pAddNewHeaderBtn">+ 新規追加</button>' +
+            '<button type="button" id="pCloseBtn">閉じる</button>' +
+          '</div>' +
         '</div>' +
         '<div class="people-grid">' +
           '<div>' +
@@ -800,32 +1027,45 @@
           '</div>' +
           '<div class="people-form">' +
             '<label>名前（必須）</label>' +
-            '<input id="pName" type="text" placeholder="例: 古橋貴子">' +
+            '<input id="pName" type="text" placeholder="例: ぐっさん">' +
             '<label>別名・呼び名（カンマ区切り）</label>' +
-            '<input id="pAliases" type="text" placeholder="例: たかこ, たかちゃん">' +
+            '<input id="pAliases" type="text" placeholder="例: ぐっちゃん">' +
             '<label>生年月日（年だけ／年月だけ／年月日すべてOK）</label>' +
             '<div class="birth-row">' +
-              '<input id="pYear" type="text" inputmode="numeric" placeholder="年（例: 1985）">' +
+              '<input id="pYear" type="text" inputmode="numeric" placeholder="年（例: 1984）">' +
               '<input id="pMonth" type="text" inputmode="numeric" placeholder="月（1-12）">' +
               '<input id="pDay" type="text" inputmode="numeric" placeholder="日（1-31）">' +
             '</div>' +
             '<label>メモ（好み・アレルギー・関係性など）</label>' +
-            '<textarea id="pMemo" rows="5" placeholder="例: ナチュラルワイン好き、盛岡の共同名義"></textarea>' +
+            '<textarea id="pMemo" rows="5" placeholder="例: ゴルフ仲間、日本酒好き"></textarea>' +
             '<div class="people-actions">' +
               '<button type="button" class="primary" id="pSaveBtn">保存</button>' +
-              '<button type="button" id="pNewBtn">新規クリア</button>' +
+              '<button type="button" id="pNewBtn">新規追加モード</button>' +
               '<button type="button" class="danger" id="pDeleteBtn" style="display:none;">削除</button>' +
             '</div>' +
             '<div id="pStatus" class="people-status"></div>' +
           '</div>' +
         '</div>' +
       '</div>';
-    document.body.appendChild(ov);
+    document.body.appendChild(pm);
+
+    document.getElementById('hubCloseBtn').addEventListener('click', closeSearchHub);
+    document.getElementById('hubOpenPeopleBtn').addEventListener('click', function() {
+      closeSearchHub();
+      openPeopleModal(false);
+    });
+    document.getElementById('modeCompanionBtn').addEventListener('click', function() { setSearchMode('companion'); });
+    document.getElementById('modeRestaurantBtn').addEventListener('click', function() { setSearchMode('restaurant'); });
+    document.getElementById('hubSearchExecBtn').addEventListener('click', runHubSearch);
+    document.getElementById('hubSearchInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') runHubSearch();
+    });
 
     document.getElementById('pCloseBtn').addEventListener('click', closePeopleModal);
+    document.getElementById('pAddNewHeaderBtn').addEventListener('click', clearForm);
     document.getElementById('pNewBtn').addEventListener('click', clearForm);
     document.getElementById('pSearch').addEventListener('input', function(e) {
-      renderList(e.target.value);
+      renderPeopleList(e.target.value);
     });
 
     document.getElementById('pSaveBtn').addEventListener('click', async function() {
@@ -838,16 +1078,16 @@
         birthDay: document.getElementById('pDay').value.trim(),
         memo: document.getElementById('pMemo').value.trim()
       };
-      if (!person.name) { setStatus('名前を入力してください', true); return; }
+      if (!person.name) { setPeopleStatus('名前を入力してください', true); return; }
       try {
-        setStatus('保存中...');
-        await apiPeoplePost({ action: 'savePerson', person: person });
-        await refreshPeople();
+        setPeopleStatus('保存中...');
+        await apiPost({ action: 'savePerson', person: person });
         editingOrigName = person.name;
+        await refreshPeople();
         document.getElementById('pDeleteBtn').style.display = 'inline-block';
-        setStatus('保存しました: ' + person.name);
+        setPeopleStatus('保存しました: ' + person.name);
       } catch (e) {
-        setStatus(e.message, true);
+        setPeopleStatus(e.message, true);
       }
     });
 
@@ -856,13 +1096,13 @@
       if (!target) return;
       if (!confirm(target + ' を削除しますか？')) return;
       try {
-        setStatus('削除中...');
-        await apiPeoplePost({ action: 'deletePerson', name: target });
+        setPeopleStatus('削除中...');
+        await apiPost({ action: 'deletePerson', name: target });
         clearForm();
         await refreshPeople();
-        setStatus('削除しました: ' + target);
+        setPeopleStatus('削除しました: ' + target);
       } catch (e) {
-        setStatus(e.message, true);
+        setPeopleStatus(e.message, true);
       }
     });
   });
