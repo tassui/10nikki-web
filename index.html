@@ -2375,15 +2375,14 @@
   }
 
   function getPresetNames() {
-    const names = ['貴子'];
-    const seen = new Set(names);
+    const names = [];
+    const seen = new Set();
     try {
       const list = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
       if (Array.isArray(list)) {
         list.forEach(function(person) {
           if (!person) return;
-          const candidates = [person.name].concat(splitNames(person.aliases || ''));
-          candidates.forEach(function(n) {
+          splitNames(person.aliases || '').forEach(function(n) {
             if (n && !seen.has(n)) {
               seen.add(n);
               names.push(n);
