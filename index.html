@@ -520,6 +520,292 @@
     }
   @media (max-width: 600px){.date-controls{width:100%}.date-controls input[type="date"]{flex:1;min-width:0;font-size:16px;min-height:44px}button.icon-btn,button.secondary,button.primary,.mode-btn{min-height:42px;font-size:14px}.card-title{font-size:16.5px}.daily-body{font-size:16px}}
 </style>
+<style id="people-ui-css">
+  #peopleManageBtn {
+    position: fixed; right: 86px; bottom: 12px; z-index: 9999;
+    padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd7e2;
+    background: #fff; color: #2c3e50; font-size: 12px; font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12); cursor: pointer;
+  }
+  #peopleModalOverlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    z-index: 10001; align-items: center; justify-content: center; padding: 14px;
+  }
+  #peopleModalOverlay.open { display: flex; }
+  #peopleModalBox {
+    background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 680px;
+    max-height: 88vh; overflow: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+    font-family: sans-serif; color: #2c3e50;
+  }
+  .people-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .people-head h3 { margin: 0; font-size: 17px; }
+  .people-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .people-grid { grid-template-columns: 1fr; } }
+  .people-list { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; max-height: 360px; overflow: auto; }
+  .people-item {
+    padding: 8px 10px; border-radius: 8px; border-bottom: 1px solid #f1f5f9;
+    cursor: pointer; display: flex; justify-content: space-between; gap: 8px;
+  }
+  .people-item:hover { background: #f8fafc; }
+  .people-item-name { font-weight: 700; font-size: 14px; }
+  .people-item-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .people-item-memo { font-size: 12px; color: #334155; margin-top: 4px; white-space: pre-wrap; }
+  .people-form label { display: block; font-size: 12px; color: #475569; margin: 8px 0 3px; }
+  .people-form input, .people-form textarea {
+    width: 100%; box-sizing: border-box; padding: 7px 9px;
+    border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;
+  }
+  .birth-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+  .people-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .people-actions button {
+    padding: 7px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+    background: #f8fafc; cursor: pointer; font-size: 13px;
+  }
+  .people-actions .primary { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+  .people-actions .danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+  .people-status { font-size: 12px; color: #0f766e; margin-top: 8px; min-height: 18px; }
+</style>
+<script id="people-ui-js">
+(function() {
+  const URL_KEY = 'nikki_api_url';
+  const TOKEN_KEY = 'nikki_api_token';
+  let peopleCache = [];
+  let editingOrigName = '';
+
+  function getCfg() {
+    return {
+      url: localStorage.getItem(URL_KEY) || '',
+      token: localStorage.getItem(TOKEN_KEY) || ''
+    };
+  }
+
+  function formatBirth(p) {
+    const y = (p.birthYear || '').trim();
+    const m = (p.birthMonth || '').trim();
+    const d = (p.birthDay || '').trim();
+    const parts = [];
+    if (y && m && d) parts.push(y + '/' + m.padStart(2, '0') + '/' + d.padStart(2, '0'));
+    else if (y && m) parts.push(y + '/' + m.padStart(2, '0'));
+    else if (y) parts.push(y + '年生');
+    else if (m && d) parts.push(m + '/' + d);
+    else if (m) parts.push(m + '月生まれ');
+
+    if (y) {
+      const now = new Date();
+      let age = now.getFullYear() - Number(y);
+      if (m && d) {
+        const md = (now.getMonth() + 1) * 100 + now.getDate();
+        const bd = Number(m) * 100 + Number(d);
+        if (md < bd) age -= 1;
+      }
+      if (age >= 0 && age < 130) parts.push(age + '歳目安');
+    }
+    return parts.join(' ・ ');
+  }
+
+  async function apiPeopleGet() {
+    const cfg = getCfg();
+    if (!cfg.url) throw new Error('先に右下の「API設定」からGAS URLを設定してください。');
+    const u = new URL(cfg.url);
+    u.searchParams.set('action', 'people');
+    if (cfg.token) u.searchParams.set('token', cfg.token);
+    const res = await fetch(u.toString());
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '取得失敗');
+    return data.rows || [];
+  }
+
+  async function apiPeoplePost(payload) {
+    const cfg = getCfg();
+    if (!cfg.url) throw new Error('先に右下の「API設定」からGAS URLを設定してください。');
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({}, payload, { token: cfg.token }))
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '保存失敗');
+    return data.result;
+  }
+
+  function clearForm() {
+    editingOrigName = '';
+    document.getElementById('pName').value = '';
+    document.getElementById('pAliases').value = '';
+    document.getElementById('pYear').value = '';
+    document.getElementById('pMonth').value = '';
+    document.getElementById('pDay').value = '';
+    document.getElementById('pMemo').value = '';
+    document.getElementById('pDeleteBtn').style.display = 'none';
+    setStatus('新規追加モード');
+  }
+
+  function fillForm(person) {
+    editingOrigName = person.name;
+    document.getElementById('pName').value = person.name || '';
+    document.getElementById('pAliases').value = person.aliases || '';
+    document.getElementById('pYear').value = person.birthYear || '';
+    document.getElementById('pMonth').value = person.birthMonth || '';
+    document.getElementById('pDay').value = person.birthDay || '';
+    document.getElementById('pMemo').value = person.memo || '';
+    document.getElementById('pDeleteBtn').style.display = 'inline-block';
+    setStatus('編集中: ' + person.name);
+  }
+
+  function setStatus(msg, isErr) {
+    const el = document.getElementById('pStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.style.color = isErr ? '#b91c1c' : '#0f766e';
+  }
+
+  function renderList(filterText) {
+    const q = (filterText || '').trim().toLowerCase();
+    const listEl = document.getElementById('pList');
+    const filtered = peopleCache.filter(function(p) {
+      if (!q) return true;
+      return (p.name + ' ' + p.aliases + ' ' + p.memo).toLowerCase().includes(q);
+    });
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="people-item-sub" style="padding:10px;">該当する同行者がいません</div>';
+      return;
+    }
+    listEl.innerHTML = filtered.map(function(p, idx) {
+      const birth = formatBirth(p);
+      const sub = [p.aliases ? '別名: ' + p.aliases : '', birth].filter(Boolean).join(' / ');
+      return (
+        '<div class="people-item" data-idx="' + idx + '">' +
+          '<div>' +
+            '<div class="people-item-name">' + escapeHtml(p.name) + '</div>' +
+            (sub ? '<div class="people-item-sub">' + escapeHtml(sub) + '</div>' : '') +
+            (p.memo ? '<div class="people-item-memo">' + escapeHtml(p.memo) + '</div>' : '') +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+    Array.from(listEl.querySelectorAll('.people-item')).forEach(function(el) {
+      el.addEventListener('click', function() {
+        const idx = Number(el.getAttribute('data-idx'));
+        fillForm(filtered[idx]);
+      });
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function refreshPeople() {
+    setStatus('読み込み中...');
+    peopleCache = await apiPeopleGet();
+    renderList(document.getElementById('pSearch').value);
+    setStatus(peopleCache.length + '人登録済み');
+  }
+
+  function openPeopleModal() {
+    document.getElementById('peopleModalOverlay').classList.add('open');
+    refreshPeople().catch(function(e) { setStatus(e.message, true); });
+  }
+
+  function closePeopleModal() {
+    document.getElementById('peopleModalOverlay').classList.remove('open');
+  }
+
+  window.addEventListener('DOMContentLoaded', function() {
+    const btn = document.createElement('button');
+    btn.id = 'peopleManageBtn';
+    btn.type = 'button';
+    btn.textContent = '同行者管理';
+    btn.addEventListener('click', openPeopleModal);
+    document.body.appendChild(btn);
+
+    const ov = document.createElement('div');
+    ov.id = 'peopleModalOverlay';
+    ov.innerHTML =
+      '<div id="peopleModalBox">' +
+        '<div class="people-head">' +
+          '<h3>同行者・プロフィール管理</h3>' +
+          '<button type="button" id="pCloseBtn">閉じる</button>' +
+        '</div>' +
+        '<div class="people-grid">' +
+          '<div>' +
+            '<input id="pSearch" type="text" placeholder="名前・別名・メモで検索" style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px;">' +
+            '<div id="pList" class="people-list"></div>' +
+          '</div>' +
+          '<div class="people-form">' +
+            '<label>名前（必須）</label>' +
+            '<input id="pName" type="text" placeholder="例: 古橋貴子">' +
+            '<label>別名・呼び名（カンマ区切り）</label>' +
+            '<input id="pAliases" type="text" placeholder="例: たかこ, たかちゃん">' +
+            '<label>生年月日（わかる範囲だけでOK）</label>' +
+            '<div class="birth-row">' +
+              '<input id="pYear" type="text" inputmode="numeric" placeholder="年（例: 1983）">' +
+              '<input id="pMonth" type="text" inputmode="numeric" placeholder="月（1-12）">' +
+              '<input id="pDay" type="text" inputmode="numeric" placeholder="日（1-31）">' +
+            '</div>' +
+            '<label>メモ（好み・アレルギー・関係性など）</label>' +
+            '<textarea id="pMemo" rows="5" placeholder="例: ナチュラルワイン好き、辛いの苦手、盛岡の共同名義"></textarea>' +
+            '<div class="people-actions">' +
+              '<button type="button" class="primary" id="pSaveBtn">保存</button>' +
+              '<button type="button" id="pNewBtn">新規クリア</button>' +
+              '<button type="button" class="danger" id="pDeleteBtn" style="display:none;">削除</button>' +
+            '</div>' +
+            '<div id="pStatus" class="people-status"></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+
+    document.getElementById('pCloseBtn').addEventListener('click', closePeopleModal);
+    document.getElementById('pNewBtn').addEventListener('click', clearForm);
+    document.getElementById('pSearch').addEventListener('input', function(e) {
+      renderList(e.target.value);
+    });
+
+    document.getElementById('pSaveBtn').addEventListener('click', async function() {
+      const person = {
+        origName: editingOrigName,
+        name: document.getElementById('pName').value.trim(),
+        aliases: document.getElementById('pAliases').value.trim(),
+        birthYear: document.getElementById('pYear').value.trim(),
+        birthMonth: document.getElementById('pMonth').value.trim(),
+        birthDay: document.getElementById('pDay').value.trim(),
+        memo: document.getElementById('pMemo').value.trim()
+      };
+      if (!person.name) { setStatus('名前を入力してください', true); return; }
+      try {
+        setStatus('保存中...');
+        await apiPeoplePost({ action: 'savePerson', person: person });
+        await refreshPeople();
+        editingOrigName = person.name;
+        document.getElementById('pDeleteBtn').style.display = 'inline-block';
+        setStatus('保存しました: ' + person.name);
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    });
+
+    document.getElementById('pDeleteBtn').addEventListener('click', async function() {
+      const target = editingOrigName || document.getElementById('pName').value.trim();
+      if (!target) return;
+      if (!confirm(target + ' を削除しますか？')) return;
+      try {
+        setStatus('削除中...');
+        await apiPeoplePost({ action: 'deletePerson', name: target });
+        clearForm();
+        await refreshPeople();
+        setStatus('削除しました: ' + target);
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    });
+  });
+})();
+</script>
 </head>
 <body>
   <div class="container">
