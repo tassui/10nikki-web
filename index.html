@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>10年日記</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --text: #222222;
+      --sub: #666666;
+      --border: #e2e0d8;
+      --accent: #2c3e50;
+      --resto-bg: #fcfaf5;
+      --resto-border: #d9c8a9;
+      --resto-accent: #7a4b2a;
+      --tag-bg: #f2ece1;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 12px;
+      font-size: 16px;
+      line-height: 1.75;
+      -webkit-text-size-adjust: 100%;
+    }
+    .container {
+      max-width: 740px;
+      margin: 0 auto;
+    }
+    .top-panel {
+      position: sticky;
+      top: 6px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row-flex {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .date-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 auto;
+    }
+    input[type="date"] {
+      font-size: 16px; /* iOS自動ズーム防止 */
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      background: #fff;
+      min-height: 40px;
+    }
+    .mode-switch {
+      display: flex;
+      background: #eceae4;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+    .mode-btn {
+      font-size: 13px;
+      padding: 8px 11px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #555;
+      cursor: pointer;
+      font-weight: 600;
+      min-height: 36px;
+      white-space: nowrap;
+    }
+    .mode-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+    .days-switch {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--sub);
+    }
+    .days-switch.visible {
+      display: flex;
+    }
+    .day-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #d8d5cc;
+      background: #fff;
+      color: #444;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+    }
+    .day-pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* レストランメモ限定検索バー */
+    .resto-search-bar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      background: var(--resto-bg);
+      border: 1px solid var(--resto-border);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+    .resto-search-input {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px; /* iOS自動ズーム防止 */
+      padding: 7px 10px;
+      border: 1px solid #decba8;
+      border-radius: 8px;
+      background: #fff;
+      min-height: 38px;
+    }
+    button.icon-btn {
+      font-size: 14px;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      min-height: 40px;
+      font-weight: 600;
+    }
+    button.primary {
+      font-size: 14px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+      min-height: 40px;
+    }
+    button.secondary {
+      font-size: 14px;
+      padding: 8px 14px;
+      border: 1px solid #d5d3cb;
+      border-radius: 9px;
+      background: #f8f7f4;
+      color: #333;
+      cursor: pointer;
+      min-height: 36px;
+      font-weight: 600;
+    }
+    button.resto-btn {
+      font-size: 13px;
+      padding: 7px 12px;
+      border: 1px solid var(--resto-border);
+      border-radius: 9px;
+      background: #fff;
+      color: var(--resto-accent);
+      cursor: pointer;
+      min-height: 36px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-line {
+      font-size: 12.5px;
+      color: var(--sub);
+      margin: 4px 2px 10px;
+      min-height: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .card.is-empty {
+      background: #faf9f6;
+      border-style: dashed;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f0eee8;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 17px;
+      color: var(--accent);
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--sub);
+      margin-left: 6px;
+      font-weight: 400;
+    }
+    .daily-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 16px;
+      line-height: 1.75;
+      color: #222;
+    }
+    .placeholder-text {
+      color: #999;
+      font-size: 14px;
+    }
+
+    /* レストランログカード */
+    .resto-box {
+      margin-top: 12px;
+      background: var(--resto-bg);
+      border: 1px solid var(--resto-border);
+      border-left: 4px solid var(--resto-accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .resto-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .resto-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--resto-accent);
+    }
+    .resto-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .tag-chip {
+      font-size: 11.5px;
+      background: var(--tag-bg);
+      color: #633d20;
+      border: 1px solid #e2d1b3;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .resto-section {
+      border-top: 1px dashed #e5d7be;
+      padding-top: 8px;
+      margin-top: 8px;
+    }
+    .resto-sec-toggle {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--resto-accent);
+      cursor: pointer;
+      text-align: left;
+    }
+    .resto-sec-body {
+      margin-top: 6px;
+      font-size: 14px;
+      color: #2d2620;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .resto-sec-body.collapsed {
+      display: none;
+    }
+
+    /* 編集フォーム */
+    .edit-field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #555;
+      margin: 8px 0 4px;
+    }
+    input.text-input {
+      width: 100%;
+      font-size: 16px;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      background: #fff;
+      min-height: 38px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 210px;
+      font-size: 16px; /* スマホで拡大されにくく快適 */
+      line-height: 1.65;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      resize: vertical;
+      font-family: inherit;
+    }
+    .edit-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 8px;
+      }
+      .card {
+        padding: 12px;
+        border-radius: 12px;
+      }
+      .mode-switch {
+        width: 100%;
+      }
+      .mode-btn {
+        flex: 1;
+        text-align: center;
+      }
+    }
+  @media (max-width: 600px){.date-controls{width:100%}.date-controls input[type="date"]{flex:1;min-width:0;font-size:16px;min-height:44px}button.icon-btn,button.secondary,button.primary,.mode-btn{min-height:42px;font-size:14px}.card-title{font-size:16.5px}.daily-body{font-size:16px}}
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-panel">
+      <div class="row-flex">
+        <div class="date-controls">
+          <button class="icon-btn" id="prevDayBtn" type="button" title="前の日">◀</button>
+          <input type="date" id="targetDate" />
+          <button class="icon-btn" id="nextDayBtn" type="button" title="次の日">▶</button>
+          <button class="secondary" id="todayBtn" type="button">今日</button>
+        </div>
+
+        <div class="mode-switch">
+          <button class="mode-btn active" id="mode10yrBtn" type="button">10年分</button>
+          <button class="mode-btn" id="modeRecentBtn" type="button">直近表示</button>
+          <button class="mode-btn" id="modeRestoSearchBtn" type="button">🍽️ レストラン検索</button>
+        </div>
+      </div>
+
+      <div class="row-flex">
+        <div class="days-switch" id="daysSwitch">
+          <span>表示期間:</span>
+          <button class="day-pill active" data-days="7" type="button">7日</button>
+          <button class="day-pill" data-days="14" type="button">14日</button>
+          <button class="day-pill" data-days="30" type="button">30日</button>
+        </div>
+      </div>
+
+      <div class="resto-search-bar" id="restoSearchBar" style="display:none;">
+        <input
+          type="search"
+          id="restoSearchInput"
+          class="resto-search-input"
+          placeholder="レストランメモ内を検索（店名・ワイン・料理・タグ・同行者）"
+        />
+        <button class="resto-btn" id="restoSearchSubmitBtn" type="button">検索</button>
+        <button class="secondary" id="restoSearchClearBtn" type="button">クリア</button>
+      </div>
+    </div>
+
+    <div class="status-line">
+      <span id="statusText"></span>
+    </div>
+
+    <div id="entriesContainer"></div>
+  </div>
+
+  <script>
+    const dateInput = document.getElementById('targetDate');
+    const prevDayBtn = document.getElementById('prevDayBtn');
+    const nextDayBtn = document.getElementById('nextDayBtn');
+    const todayBtn = document.getElementById('todayBtn');
+    const mode10yrBtn = document.getElementById('mode10yrBtn');
+    const modeRecentBtn = document.getElementById('modeRecentBtn');
+    const modeRestoSearchBtn = document.getElementById('modeRestoSearchBtn');
+    const daysSwitch = document.getElementById('daysSwitch');
+    const dayPills = document.querySelectorAll('.day-pill');
+    const restoSearchBar = document.getElementById('restoSearchBar');
+    const restoSearchInput = document.getElementById('restoSearchInput');
+    const restoSearchSubmitBtn = document.getElementById('restoSearchSubmitBtn');
+    const restoSearchClearBtn = document.getElementById('restoSearchClearBtn');
+    const statusText = document.getElementById('statusText');
+    const container = document.getElementById('entriesContainer');
+
+    let currentMode = '10yr'; // '10yr' | 'recent' | 'resto_search'
+    let recentDays = 7; // 7 | 14 | 30
+    const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+    function getTodayStr() {
+      return formatDateObj(new Date());
+    }
+
+    function formatDateObj(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function shiftDateStr(dateStr, diffDays) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return formatDateObj(new Date(y, m - 1, d + diffDays));
+    }
+
+    function getWeekdayLabel(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return WEEKDAYS[new Date(y, m - 1, d).getDay()];
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      mode10yrBtn.classList.toggle('active', mode === '10yr');
+      modeRecentBtn.classList.toggle('active', mode === 'recent');
+      modeRestoSearchBtn.classList.toggle('active', mode === 'resto_search');
+      daysSwitch.classList.toggle('visible', mode === 'recent');
+      restoSearchBar.style.display = mode === 'resto_search' ? 'flex' : 'none';
+
+      if (mode === 'resto_search') {
+        runRestaurantSearch(restoSearchInput.value);
+      } else if (dateInput.value) {
+        loadView(dateInput.value);
+      }
+    }
+
+    function loadView(dateStr) {
+      statusText.textContent = '読み込み中...';
+      container.innerHTML = '';
+
+      if (currentMode === '10yr') {
+        google.script.run
+          .withSuccessHandler((rows) => {
+            statusText.textContent = `${dateStr.slice(5).replace('-', '月')}日の過去10年分`;
+            render10YearView(dateStr, rows || []);
+          })
+          .withFailureHandler((err) => {
+            statusText.textContent = 'エラー: ' + err.message;
+          })
+          .getEntriesByDate(dateStr);
+      } else if (currentMode === 'recent') {
+        google.script.run
+          .withSuccessHandler((rows) => {
+            statusText.textContent = `${dateStr} を起点とした直近${recentDays}日間`;
+            renderRecentView(rows || []);
+          })
+          .withFailureHandler((err) => {
+            statusText.textContent = 'エラー: ' + err.message;
+          })
+          .getRecentEntries(dateStr, recentDays);
+      }
+    }
+
+    function runRestaurantSearch(q) {
+      statusText.textContent = 'レストランメモを検索中...';
+      container.innerHTML = '';
+      google.script.run
+        .withSuccessHandler((rows) => {
+          const list = rows || [];
+          const label = (q || '').trim() ? `「${q.trim()}」の検索結果: ${list.length}件` : `レストラン記録一覧: ${list.length}件`;
+          statusText.textContent = label;
+          if (list.length === 0) {
+            const emptyCard = document.createElement('div');
+            emptyCard.className = 'card is-empty';
+            emptyCard.innerHTML = '<div class="placeholder-text">該当するレストランメモが見つかりませんでした。</div>';
+            container.appendChild(emptyCard);
+            return;
+          }
+          list.forEach((item) => {
+            const wd = getWeekdayLabel(item.date);
+            container.appendChild(createEntryCard({
+              dateStr: item.date,
+              titleText: `${item.date}（${wd}）${item.restoShop ? '・' + item.restoShop : ''}`,
+              subText: `${item.year}年`,
+              bodyText: item.body || item.restoText || '',
+              restoTags: item.restoTags || '',
+              restoShop: item.restoShop || '',
+              restoOnlyInSearch: true
+            }));
+          });
+        })
+        .withFailureHandler((err) => {
+          statusText.textContent = '検索エラー: ' + err.message;
+        })
+        .searchRestaurantLogs(q || '');
+    }
+
+    function render10YearView(selectedDate, rows) {
+      const selectedYear = Number(selectedDate.slice(0, 4));
+      const mapByYear = new Map();
+      rows.forEach((r) => mapByYear.set(Number(r.year), r));
+
+      for (let offset = 0; offset < 10; offset++) {
+        const y = selectedYear - offset;
+        const entryDate = `${y}${selectedDate.slice(4)}`;
+        const existing = mapByYear.get(y);
+        const wd = getWeekdayLabel(entryDate);
+
+        container.appendChild(createEntryCard({
+          dateStr: entryDate,
+          titleText: `${y}年（${entryDate.slice(5)}・${wd}）`,
+          subText: offset === 0 ? '基準年' : `${offset}年前`,
+          bodyText: existing ? existing.body : '',
+          restoTags: existing ? existing.restoTags : '',
+          restoShop: existing ? existing.restoShop : ''
+        }));
+      }
+    }
+
+    function renderRecentView(rows) {
+      rows.forEach((item, idx) => {
+        const wd = getWeekdayLabel(item.date);
+        container.appendChild(createEntryCard({
+          dateStr: item.date,
+          titleText: `${item.date}（${wd}）`,
+          subText: idx === 0 ? '基準日' : `${idx}日前`,
+          bodyText: item.body || '',
+          restoTags: item.restoTags || '',
+          restoShop: item.restoShop || ''
+        }));
+      });
+    }
+
+    function splitRestaurantLog(rawText) {
+      if (!rawText) return { daily: '', resto: '' };
+      const markerRegex = /(?:^|\n)((?:【)?🍽️[^\n]*)/;
+      const match = rawText.match(markerRegex);
+      if (!match) {
+        return { daily: rawText.trim(), resto: '' };
+      }
+      const idx = match.index + (rawText[match.index] === '\n' ? 1 : 0);
+      return {
+        daily: rawText.slice(0, idx).trim(),
+        resto: rawText.slice(idx).trim()
+      };
+    }
+
+    /**
+     * レストランログを「概要・訪問メモ」「コース・料理」「ワイン・ドリンク」「会話・感想」にセクション分けする
+     */
+    function parseRestoSections(restoRaw) {
+      const lines = restoRaw.split('\n');
+      const headerTitle = (lines[0] || '🍽️ Restaurant Log').trim();
+      const sections = {
+        overview: [],
+        course: [],
+        wine: [],
+        notes: []
+      };
+
+      let currentBucket = 'overview';
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i];
+        const t = line.trim();
+        if (!t) {
+          sections[currentBucket].push('');
+          continue;
+        }
+        if (/^(🍷|🍾|🥂|ワイン|ペアリング)/.test(t)) {
+          currentBucket = 'wine';
+        } else if (/^(🍽️|🍝|🍛|🐟|🥩|コース|料理|一皿目|前菜|メイン|デザート|\d+[\.\)])/.test(t)) {
+          currentBucket = 'course';
+        } else if (/^(🗣️|💬|会話|メモ|感想|訪問|印象|店)/.test(t)) {
+          currentBucket = 'notes';
+        }
+        sections[currentBucket].push(line);
+      }
+
+      return {
+        headerTitle,
+        overview: sections.overview.join('\n').trim(),
+        course: sections.course.join('\n').trim(),
+        wine: sections.wine.join('\n').trim(),
+        notes: sections.notes.join('\n').trim()
+      };
+    }
+
+    function buildCollapsibleSection(label, contentText, defaultOpen) {
+      if (!contentText) return null;
+      const wrap = document.createElement('div');
+      wrap.className = 'resto-section';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'resto-sec-toggle';
+      const arrow = document.createElement('span');
+      arrow.textContent = defaultOpen ? '▲' : '▼';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = label;
+      btn.appendChild(titleSpan);
+      btn.appendChild(arrow);
+
+      const body = document.createElement('div');
+      body.className = 'resto-sec-body' + (defaultOpen ? '' : ' collapsed');
+      body.textContent = contentText;
+
+      btn.addEventListener('click', () => {
+        const isCollapsed = body.classList.toggle('collapsed');
+        arrow.textContent = isCollapsed ? '▼' : '▲';
+      });
+
+      wrap.appendChild(btn);
+      wrap.appendChild(body);
+      return wrap;
+    }
+
+    function createEntryCard({ dateStr, titleText, subText, bodyText, restoTags, restoShop, restoOnlyInSearch }) {
+      let currentText = bodyText;
+      let currentTags = restoTags || '';
+      let currentShop = restoShop || '';
+
+      const card = document.createElement('div');
+      card.className = 'card' + (currentText ? '' : ' is-empty');
+
+      const header = document.createElement('div');
+      header.className = 'card-header';
+
+      const titleWrap = document.createElement('div');
+      const titleEl = document.createElement('span');
+      titleEl.className = 'card-title';
+      titleEl.textContent = titleText;
+
+      const subEl = document.createElement('span');
+      subEl.className = 'card-sub';
+      subEl.textContent = subText;
+
+      titleWrap.appendChild(titleEl);
+      titleWrap.appendChild(subEl);
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'secondary';
+      editBtn.textContent = currentText ? '編集' : '＋ 書く';
+
+      header.appendChild(titleWrap);
+      header.appendChild(editBtn);
+
+      const viewArea = document.createElement('div');
+      const editArea = document.createElement('div');
+      editArea.style.display = 'none';
+
+      function renderViewContent() {
+        viewArea.innerHTML = '';
+        card.className = 'card' + (currentText ? '' : ' is-empty');
+        editBtn.textContent = currentText ? '編集' : '＋ 書く';
+
+        if (!currentText) {
+          const emptyEl = document.createElement('div');
+          emptyEl.className = 'placeholder-text';
+          emptyEl.textContent = 'まだ記録がありません';
+          viewArea.appendChild(emptyEl);
+          return;
+        }
+
+        const { daily, resto } = splitRestaurantLog(currentText);
+
+        if (daily && !restoOnlyInSearch) {
+          const dailyEl = document.createElement('div');
+          dailyEl.className = 'daily-body';
+          dailyEl.textContent = daily;
+          viewArea.appendChild(dailyEl);
+        }
+
+        if (resto) {
+          const parsed = parseRestoSections(resto);
+          const restoBox = document.createElement('div');
+          restoBox.className = 'resto-box';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'resto-top';
+          const rTitle = document.createElement('div');
+          rTitle.className = 'resto-title';
+          rTitle.textContent = parsed.headerTitle;
+          topRow.appendChild(rTitle);
+          restoBox.appendChild(topRow);
+
+          if (currentTags) {
+            const tagWrap = document.createElement('div');
+            tagWrap.className = 'resto-tags';
+            currentTags.split(/[,、]/).map((s) => s.trim()).filter(Boolean).forEach((t) => {
+              const chip = document.createElement('span');
+              chip.className = 'tag-chip';
+              chip.textContent = '#' + t;
+              chip.title = 'このタグでレストランメモを検索';
+              chip.addEventListener('click', () => {
+                restoSearchInput.value = t;
+                setMode('resto_search');
+              });
+              tagWrap.appendChild(chip);
+            });
+            restoBox.appendChild(tagWrap);
+          }
+
+          const secOverview = buildCollapsibleSection('📌 訪問概要・メモ', parsed.overview, true);
+          const secCourse = buildCollapsibleSection('🍽️ コース・料理メモ', parsed.course, false);
+          const secWine = buildCollapsibleSection('🍷 ワイン・ペアリング', parsed.wine, false);
+          const secNotes = buildCollapsibleSection('💬 会話・振り返り', parsed.notes, true);
+
+          [secOverview, secCourse, secWine, secNotes].forEach((sec) => {
+            if (sec) restoBox.appendChild(sec);
+          });
+
+          viewArea.appendChild(restoBox);
+        } else if (restoOnlyInSearch) {
+          const restoBox = document.createElement('div');
+          restoBox.className = 'resto-box';
+          restoBox.textContent = currentText;
+          viewArea.appendChild(restoBox);
+        }
+      }
+
+      // 編集エリア
+      const ta = document.createElement('textarea');
+      const shopLabel = document.createElement('label');
+      shopLabel.className = 'edit-field-label';
+      shopLabel.textContent = 'レストラン店名（任意・検索用）';
+      const shopInput = document.createElement('input');
+      shopInput.type = 'text';
+      shopInput.className = 'text-input';
+      shopInput.placeholder = '例: Alternative';
+
+      const tagLabel = document.createElement('label');
+      tagLabel.className = 'edit-field-label';
+      tagLabel.textContent = 'レストランタグ（カンマ区切り・検索用）';
+      const tagInput = document.createElement('input');
+      tagInput.type = 'text';
+      tagInput.className = 'text-input';
+      tagInput.placeholder = '例: 西麻布, フレンチ, シャンパーニュ, 貴子';
+
+      const actions = document.createElement('div');
+      actions.className = 'edit-actions';
+
+      const saveMsg = document.createElement('span');
+      saveMsg.style.fontSize = '12px';
+      saveMsg.style.color = '#666';
+      saveMsg.style.marginRight = 'auto';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'secondary';
+      cancelBtn.textContent = 'キャンセル';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'primary';
+      saveBtn.textContent = '保存';
+
+      actions.appendChild(saveMsg);
+      actions.appendChild(cancelBtn);
+      actions.appendChild(saveBtn);
+
+      editArea.appendChild(ta);
+      editArea.appendChild(shopLabel);
+      editArea.appendChild(shopInput);
+      editArea.appendChild(tagLabel);
+      editArea.appendChild(tagInput);
+      editArea.appendChild(actions);
+
+      editBtn.addEventListener('click', () => {
+        ta.value = currentText;
+        shopInput.value = currentShop;
+        tagInput.value = currentTags;
+        viewArea.style.display = 'none';
+        editArea.style.display = 'block';
+        editBtn.style.display = 'none';
+        ta.focus();
+      });
+
+      cancelBtn.addEventListener('click', () => {
+        editArea.style.display = 'none';
+        viewArea.style.display = 'block';
+        editBtn.style.display = '';
+      });
+
+      saveBtn.addEventListener('click', () => {
+        saveBtn.disabled = true;
+        saveMsg.textContent = '保存中...';
+        const nextBody = ta.value;
+        const nextShop = shopInput.value;
+        const nextTags = tagInput.value;
+
+        google.script.run
+          .withSuccessHandler(() => {
+            saveBtn.disabled = false;
+            saveMsg.textContent = '';
+            currentText = nextBody;
+            currentShop = nextShop;
+            currentTags = nextTags;
+            editArea.style.display = 'none';
+            viewArea.style.display = 'block';
+            editBtn.style.display = '';
+            renderViewContent();
+          })
+          .withFailureHandler((err) => {
+            saveBtn.disabled = false;
+            saveMsg.textContent = '保存失敗: ' + err.message;
+          })
+          .saveEntry(dateStr, nextBody, nextTags, nextShop);
+      });
+
+      renderViewContent();
+
+      card.appendChild(header);
+      card.appendChild(viewArea);
+      card.appendChild(editArea);
+      return card;
+    }
+
+    dateInput.addEventListener('change', () => {
+      if (dateInput.value && currentMode !== 'resto_search') loadView(dateInput.value);
+    });
+
+    prevDayBtn.addEventListener('click', () => {
+      if (!dateInput.value) return;
+      const step = currentMode === 'recent' ? -recentDays : -1;
+      const prev = shiftDateStr(dateInput.value, step);
+      dateInput.value = prev;
+      if (currentMode !== 'resto_search') loadView(prev);
+    });
+
+    nextDayBtn.addEventListener('click', () => {
+      if (!dateInput.value) return;
+      const step = currentMode === 'recent' ? recentDays : 1;
+      const next = shiftDateStr(dateInput.value, step);
+      dateInput.value = next;
+      if (currentMode !== 'resto_search') loadView(next);
+    });
+
+    todayBtn.addEventListener('click', () => {
+      const t = getTodayStr();
+      dateInput.value = t;
+      if (currentMode !== 'resto_search') loadView(t);
+    });
+
+    mode10yrBtn.addEventListener('click', () => setMode('10yr'));
+    modeRecentBtn.addEventListener('click', () => setMode('recent'));
+    modeRestoSearchBtn.addEventListener('click', () => setMode('resto_search'));
+
+    dayPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        recentDays = Number(pill.getAttribute('data-days')) || 7;
+        dayPills.forEach((p) => p.classList.toggle('active', p === pill));
+        if (currentMode === 'recent' && dateInput.value) {
+          loadView(dateInput.value);
+        }
+      });
+    });
+
+    restoSearchSubmitBtn.addEventListener('click', () => runRestaurantSearch(restoSearchInput.value));
+    restoSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runRestaurantSearch(restoSearchInput.value);
+    });
+    restoSearchClearBtn.addEventListener('click', () => {
+      restoSearchInput.value = '';
+      runRestaurantSearch('');
+    });
+
+    const initialDate = getTodayStr();
+    dateInput.value = initialDate;
+    loadView(initialDate);
+  </script>
+<style id="col-switcher-css">#colBar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;align-items:center;font-size:13px;color:#555}#colBar button{padding:6px 12px;border-radius:999px;border:1px solid #ccc;background:#fff;color:#333;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}#colBar button.active{background:#2c3e50;color:#fff;border-color:#2c3e50}@media(max-width:768px){#colBar .pc{display:none}}@media(min-width:769px){#colBar .mb{display:none}.container{max-width:1360px!important}}#entriesContainer{display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:10px;align-items:start}#entriesContainer .card{margin-bottom:0!important;min-width:0}</style><script id="col-switcher-js">(function(){var c=document.getElementById("entriesContainer"),s=document.querySelector(".status-line");if(!c||!s)return;var b=document.createElement("div");b.id="colBar";b.innerHTML="<span>列数:</span><button type=\"button\" class=\"mb\" data-c=\"1\">1列</button><button type=\"button\" class=\"mb\" data-c=\"2\">2列</button><button type=\"button\" class=\"mb\" data-c=\"3\">3列</button><button type=\"button\" class=\"pc\" data-c=\"1\">1列</button><button type=\"button\" class=\"pc\" data-c=\"3\">3列</button><button type=\"button\" class=\"pc\" data-c=\"5\">5列</button><button type=\"button\" class=\"pc\" data-c=\"7\">7列</button>";s.parentNode.insertBefore(b,s);function isMob(){return window.innerWidth<=768;}function key(){return isMob()?"nikki_cols_m":"nikki_cols_p";}function applyCols(n){var v=Number(n)||1;c.style.setProperty("--cols",String(v));var btns=b.querySelectorAll("button");for(var i=0;i<btns.length;i++){var btn=btns[i],ok=isMob()?btn.classList.contains("mb"):btn.classList.contains("pc");if(ok&&Number(btn.getAttribute("data-c"))===v)btn.classList.add("active");else btn.classList.remove("active");}}function init(){var saved=Number(localStorage.getItem(key())),allowed=isMob()?[1,2,3]:[1,3,5,7];applyCols(allowed.indexOf(saved)!==-1?saved:1);}var btns=b.querySelectorAll("button");for(var i=0;i<btns.length;i++){btns[i].addEventListener("click",function(){var v=Number(this.getAttribute("data-c"))||1;localStorage.setItem(key(),String(v));applyCols(v);});}window.addEventListener("resize",init);init();})();</script><style id="comp-css">
+  .comp-badges { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0 8px; }
+  .comp-chip { font-size:12px; padding:2px 9px; border-radius:999px; background:#eef3f7; color:#2c3e50; border:1px solid #cbd7e2; cursor:pointer; }
+  .comp-preset-wrap { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .comp-preset-btn { font-size:12px; padding:4px 9px; border-radius:999px; border:1px solid #c6d2dd; background:#f7fafc; color:#2c3e50; cursor:pointer; }
+  .comp-preset-btn.selected { background:#2c3e50; color:#fff; border-color:#2c3e50; }
+  #compSearchBar { display:none; gap:6px; align-items:center; background:#f4f7fa; border:1px solid #cbd7e2; border-radius:10px; padding:6px 8px; margin-top:6px; }
+  #compSearchBar.open { display:flex; }
+</style>
+<script id="comp-js">
+(function() {
+  const presets = ["貴子"];
+  const topPanel = document.querySelector('.top-panel');
+  const container = document.getElementById('entriesContainer');
+  if (!topPanel || !container) return;
+
+  const modeSwitch = topPanel.querySelector('.mode-switch');
+  if (modeSwitch && !document.getElementById('modeCompBtn')) {
+    const btn = document.createElement('button');
+    btn.id = 'modeCompBtn';
+    btn.type = 'button';
+    btn.className = 'mode-btn';
+    btn.textContent = '同行者';
+    modeSwitch.appendChild(btn);
+
+    const bar = document.createElement('div');
+    bar.id = 'compSearchBar';
+    bar.innerHTML = '<input type="search" id="compSearchInput" class="resto-search-input" placeholder="同行者名で検索（例: 貴子）" />'
+      + '<button type="button" class="secondary" id="compSearchGo">検索</button>'
+      + '<button type="button" class="secondary" id="compSearchReset">クリア</button>';
+    topPanel.appendChild(bar);
+
+    function runCompSearch(q) {
+      const statusText = document.getElementById('statusText');
+      if (statusText) statusText.textContent = '同行者で検索中...';
+      container.innerHTML = '';
+      google.script.run
+        .withSuccessHandler((rows) => {
+          const list = rows || [];
+          if (statusText) statusText.textContent = (q ? '「' + q + '」の記録: ' : '同行者記録: ') + list.length + '件';
+          list.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = '<div class="card-header"><span class="card-title">' + item.date + (item.restoShop ? '・' + item.restoShop : '') + '</span></div>'
+              + '<div class="comp-badges">' + String(item.companions || '').split(/[,、]/).map(s => s.trim()).filter(Boolean).map(n => '<span class="comp-chip">👤 ' + n + '</span>').join('') + '</div>'
+              + '<div class="daily-body">' + (item.body || '') + '</div>';
+            container.appendChild(card);
+          });
+        })
+        .withFailureHandler((err) => {
+          if (statusText) statusText.textContent = '検索エラー: ' + err.message;
+        })
+        .searchByCompanion(q || '');
+    }
+
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const restoBar = document.getElementById('restoSearchBar');
+      if (restoBar) restoBar.style.display = 'none';
+      bar.classList.add('open');
+      runCompSearch(document.getElementById('compSearchInput').value);
+    });
+
+    document.getElementById('compSearchGo').addEventListener('click', () => {
+      runCompSearch(document.getElementById('compSearchInput').value);
+    });
+    document.getElementById('compSearchReset').addEventListener('click', () => {
+      document.getElementById('compSearchInput').value = '';
+      runCompSearch('');
+    });
+
+    modeSwitch.querySelectorAll('.mode-btn').forEach(b => {
+      if (b.id !== 'modeCompBtn') {
+        b.addEventListener('click', () => bar.classList.remove('open'));
+      }
+    });
+  }
+
+  const obs = new MutationObserver(() => {
+    container.querySelectorAll('.card').forEach((card) => {
+      const editActions = card.querySelector('.edit-actions');
+      if (!editActions || card.querySelector('.comp-edit-box')) return;
+
+      const box = document.createElement('div');
+      box.className = 'comp-edit-box';
+      const label = document.createElement('label');
+      label.className = 'edit-field-label';
+      label.textContent = '同行者（誰といたか・カンマ区切り）';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'text-input comp-input';
+      input.placeholder = '例: 貴子';
+
+      const presetWrap = document.createElement('div');
+      presetWrap.className = 'comp-preset-wrap';
+      presets.forEach((name) => {
+        const pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.className = 'comp-preset-btn';
+        pBtn.textContent = name;
+        pBtn.addEventListener('click', () => {
+          const cur = input.value.split(/[,、]/).map(s => s.trim()).filter(Boolean);
+          const idx = cur.indexOf(name);
+          if (idx >= 0) cur.splice(idx, 1); else cur.push(name);
+          input.value = cur.join(', ');
+          pBtn.classList.toggle('selected', cur.indexOf(name) >= 0);
+        });
+        presetWrap.appendChild(pBtn);
+      });
+
+      box.appendChild(label);
+      box.appendChild(input);
+      box.appendChild(presetWrap);
+      editActions.parentNode.insertBefore(box, editActions);
+    });
+  });
+  obs.observe(container, { childList: true, subtree: true });
+})();
+</script>
+</body>
+</html>
+<style id="mobile-boost">
+  html, body {
+    font-size: 17px !important;
+    line-height: 1.75 !important;
+  }
+  .card-title {
+    font-size: 18px !important;
+  }
+  .daily-body {
+    font-size: 17px !important;
+    line-height: 1.75 !important;
+  }
+  button, input, select, textarea {
+    font-size: 16px !important;
+  }
+  @media (max-width: 600px) {
+    .container {
+      padding: 0 2px !important;
+    }
+    .card {
+      padding: 14px !important;
+      margin-bottom: 14px !important;
+    }
+    .date-controls {
+      width: 100% !important;
+    }
+    .date-controls input[type="date"] {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      min-height: 44px !important;
+    }
+    button.icon-btn, button.secondary, button.primary, .mode-btn {
+      min-height: 44px !important;
+      padding: 8px 12px !important;
+    }
+  }
+</style>
+
+<style id="pixel10xl-chrome-scale">
+  html, body {
+    font-size: 19px !important;
+    line-height: 1.8 !important;
+  }
+  .card-title {
+    font-size: 20px !important;
+  }
+  .card-sub {
+    font-size: 14px !important;
+  }
+  .daily-body {
+    font-size: 19px !important;
+    line-height: 1.8 !important;
+  }
+  .placeholder-text {
+    font-size: 16px !important;
+  }
+  button, input, select, textarea {
+    font-size: 17px !important;
+  }
+  @media (max-width: 900px) {
+    .container {
+      max-width: 100% !important;
+      padding: 0 2px !important;
+    }
+    .card {
+      padding: 16px !important;
+      margin-bottom: 14px !important;
+    }
+    .date-controls {
+      width: 100% !important;
+      gap: 8px !important;
+    }
+    .date-controls input[type="date"] {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      min-height: 46px !important;
+      font-size: 17px !important;
+    }
+    button.icon-btn, button.secondary, button.primary, .mode-btn, .day-pill {
+      min-height: 44px !important;
+      padding: 8px 12px !important;
+      font-size: 15px !important;
+    }
+  }
+</style>
