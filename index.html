@@ -1199,6 +1199,336 @@
   });
 })();
 </script>
+<style id="draft-lock-css">
+  #draftStatusBadge {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    z-index: 9998;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 600;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  #draftStatusBadge.show { opacity: 1; }
+
+  #saveLockOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    background: rgba(15, 23, 42, 0.35);
+    backdrop-filter: blur(1px);
+    align-items: center;
+    justify-content: center;
+    font-family: sans-serif;
+  }
+  #saveLockOverlay.active { display: flex; }
+  .save-lock-card {
+    background: #fff;
+    color: #1e293b;
+    padding: 14px 20px;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .save-lock-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2.5px solid #cbd5e1;
+    border-top-color: #2c3e50;
+    border-radius: 50%;
+    animation: nikkiSpin 0.8s linear infinite;
+  }
+  @keyframes nikkiSpin { to { transform: rotate(360deg); } }
+  body.nikki-saving button,
+  body.nikki-saving input,
+  body.nikki-saving textarea,
+  body.nikki-saving select {
+    pointer-events: none !important;
+  }
+</style>
+<script id="draft-lock-js">
+(function() {
+  const DRAFT_PREFIX = 'nikki_draft_v1:';
+  const SAVED_META_PREFIX = 'nikki_saved_v1:';
+  let saveTimer = null;
+  let isSaving = false;
+  let activeDateKey = '';
+
+  function normalizeDateKey(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/(d{4})[/-](d{1,2})[/-](d{1,2})/);
+    if (m) {
+      return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    }
+    const now = new Date();
+    const jst = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
+    return (
+      jst.getFullYear() + '-' +
+      String(jst.getMonth() + 1).padStart(2, '0') + '-' +
+      String(jst.getDate()).padStart(2, '0')
+    );
+  }
+
+  function findEditorFields() {
+    const textareas = Array.from(document.querySelectorAll('textarea'));
+    const bodyEl = textareas.find(function(el) {
+      return !el.closest('#peopleModalOverlay') && !el.closest('#searchHubOverlay') && !el.closest('#apiModalOverlay');
+    }) || null;
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).filter(function(el) {
+      if (el.closest('#peopleModalOverlay') || el.closest('#searchHubOverlay') || el.closest('#apiModalOverlay')) return false;
+      if (el.type === 'date') return false;
+      return true;
+    });
+
+    const dateEl = document.querySelector('input[type="date"]') || null;
+    const shopEl = inputs.find(function(el) {
+      const ph = (el.placeholder || '') + (el.name || '') + (el.id || '');
+      return /店|shop|resto|レストラン/i.test(ph);
+    }) || null;
+    const tagsEl = inputs.find(function(el) {
+      if (el === shopEl) return false;
+      const ph = (el.placeholder || '') + (el.name || '') + (el.id || '');
+      return /tag|タグ|ジャンル/i.test(ph);
+    }) || null;
+    const compEl = inputs.find(function(el) {
+      if (el === shopEl || el === tagsEl) return false;
+      const ph = (el.placeholder || '') + (el.name || '') + (el.id || '');
+      return /同行|companion|人|who/i.test(ph);
+    }) || null;
+
+    return { dateEl, bodyEl, shopEl, tagsEl, compEl };
+  }
+
+  function showBadge(text, durationMs) {
+    const badge = document.getElementById('draftStatusBadge');
+    if (!badge) return;
+    badge.textContent = text;
+    badge.classList.add('show');
+    clearTimeout(badge._t);
+    badge._t = setTimeout(function() {
+      badge.classList.remove('show');
+    }, durationMs || 2600);
+  }
+
+  function setLock(locked, label) {
+    isSaving = !!locked;
+    document.body.classList.toggle('nikki-saving', isSaving);
+    const ov = document.getElementById('saveLockOverlay');
+    const txt = document.getElementById('saveLockText');
+    if (txt && label) txt.textContent = label;
+    if (ov) ov.classList.toggle('active', isSaving);
+  }
+
+  function readDraft(dateKey) {
+    try {
+      const raw = localStorage.getItem(DRAFT_PREFIX + dateKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeDraftNow(dateKey) {
+    const key = dateKey || activeDateKey || normalizeDateKey(document.querySelector('input[type="date"]')?.value);
+    const f = findEditorFields();
+    if (!f.bodyEl && !f.shopEl && !f.tagsEl && !f.compEl) return;
+
+    const payload = {
+      date: key,
+      body: f.bodyEl ? f.bodyEl.value : '',
+      restoShop: f.shopEl ? f.shopEl.value : '',
+      restoTags: f.tagsEl ? f.tagsEl.value : '',
+      companions: f.compEl ? f.compEl.value : '',
+      updatedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(DRAFT_PREFIX + key, JSON.stringify(payload));
+      const hhmm = new Date(payload.updatedAt).toTimeString().slice(0, 5);
+      showBadge('下書き保存済み ' + hhmm, 1800);
+    } catch (_) {}
+  }
+
+  function scheduleDraftSave() {
+    if (isSaving) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function() {
+      writeDraftNow(activeDateKey);
+    }, 350);
+  }
+
+  function clearDraft(dateKey) {
+    const key = dateKey || activeDateKey;
+    try {
+      localStorage.removeItem(DRAFT_PREFIX + key);
+      localStorage.setItem(SAVED_META_PREFIX + key, String(Date.now()));
+    } catch (_) {}
+  }
+
+  function tryRestoreDraftForDate(dateKey) {
+    const draft = readDraft(dateKey);
+    if (!draft) return;
+    let lastSaved = 0;
+    try { lastSaved = Number(localStorage.getItem(SAVED_META_PREFIX + dateKey) || 0); } catch (_) {}
+    if (draft.updatedAt <= lastSaved) return;
+
+    const f = findEditorFields();
+    let applied = false;
+    if (f.bodyEl && typeof draft.body === 'string' && draft.body !== f.bodyEl.value) {
+      f.bodyEl.value = draft.body;
+      f.bodyEl.dispatchEvent(new Event('input', { bubbles: true }));
+      applied = true;
+    }
+    if (f.shopEl && typeof draft.restoShop === 'string' && draft.restoShop !== f.shopEl.value) {
+      f.shopEl.value = draft.restoShop;
+      f.shopEl.dispatchEvent(new Event('input', { bubbles: true }));
+      applied = true;
+    }
+    if (f.tagsEl && typeof draft.restoTags === 'string' && draft.restoTags !== f.tagsEl.value) {
+      f.tagsEl.value = draft.restoTags;
+      f.tagsEl.dispatchEvent(new Event('input', { bubbles: true }));
+      applied = true;
+    }
+    if (f.compEl && typeof draft.companions === 'string' && draft.companions !== f.compEl.value) {
+      f.compEl.value = draft.companions;
+      f.compEl.dispatchEvent(new Event('input', { bubbles: true }));
+      applied = true;
+    }
+    if (applied) {
+      const hhmm = new Date(draft.updatedAt).toTimeString().slice(0, 5);
+      showBadge('未送信の下書きを復元（' + hhmm + '）', 3600);
+    }
+  }
+
+  function wrapGoogleScriptRun() {
+    if (!window.google || !window.google.script || !window.google.script.run) return;
+    const desc = Object.getOwnPropertyDescriptor(window.google.script, 'run');
+    if (desc && desc._nikkiDraftWrapped) return;
+
+    const origGetter = desc && desc.get ? desc.get : function() { return window.google.script.run; };
+
+    function wrapRunner(runner) {
+      if (!runner || runner._draftWrapped) return runner;
+      let userSuccess = null;
+      let userFailure = null;
+
+      const proxy = new Proxy(runner, {
+        get(target, prop) {
+          if (prop === '_draftWrapped') return true;
+          if (prop === 'withSuccessHandler') {
+            return function(fn) {
+              userSuccess = fn;
+              target.withSuccessHandler(function(res) {
+                if (isSaving) {
+                  clearDraft(activeDateKey);
+                  setLock(false);
+                  showBadge('保存完了（下書きクリア）', 2400);
+                }
+                if (typeof userSuccess === 'function') return userSuccess(res);
+              });
+              return proxy;
+            };
+          }
+          if (prop === 'withFailureHandler') {
+            return function(fn) {
+              userFailure = fn;
+              target.withFailureHandler(function(err) {
+                if (isSaving) {
+                  setLock(false);
+                  writeDraftNow(activeDateKey);
+                  showBadge('保存失敗：下書きは保持されています', 4200);
+                }
+                if (typeof userFailure === 'function') return userFailure(err);
+              });
+              return proxy;
+            };
+          }
+          if (prop === 'saveEntry') {
+            return function(dateStr, body, restoTags, restoShop, companions) {
+              clearTimeout(saveTimer);
+              activeDateKey = normalizeDateKey(dateStr || activeDateKey);
+              writeDraftNow(activeDateKey);
+              setLock(true, '保存中...（操作ロック中）');
+              return target.saveEntry(dateStr, body, restoTags, restoShop, companions);
+            };
+          }
+          if (prop === 'getEntriesByDate') {
+            return function(dateStr) {
+              activeDateKey = normalizeDateKey(dateStr);
+              const res = target.getEntriesByDate(dateStr);
+              setTimeout(function() { tryRestoreDraftForDate(activeDateKey); }, 250);
+              return res;
+            };
+          }
+          const val = target[prop];
+          return typeof val === 'function' ? val.bind(target) : val;
+        }
+      });
+      return proxy;
+    }
+
+    Object.defineProperty(window.google.script, 'run', {
+      configurable: true,
+      _nikkiDraftWrapped: true,
+      get: function() {
+        return wrapRunner(origGetter());
+      }
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', function() {
+    const badge = document.createElement('div');
+    badge.id = 'draftStatusBadge';
+    document.body.appendChild(badge);
+
+    const lockOv = document.createElement('div');
+    lockOv.id = 'saveLockOverlay';
+    lockOv.innerHTML =
+      '<div class="save-lock-card">' +
+        '<div class="save-lock-spinner"></div>' +
+        '<span id="saveLockText">保存中...（操作ロック中）</span>' +
+      '</div>';
+    document.body.appendChild(lockOv);
+
+    const f = findEditorFields();
+    activeDateKey = normalizeDateKey(f.dateEl ? f.dateEl.value : '');
+
+    document.addEventListener('input', function(e) {
+      const t = e.target;
+      if (!t || (!t.matches('textarea, input'))) return;
+      if (t.closest('#peopleModalOverlay') || t.closest('#searchHubOverlay') || t.closest('#apiModalOverlay')) return;
+      if (t.type === 'date') {
+        activeDateKey = normalizeDateKey(t.value);
+        tryRestoreDraftForDate(activeDateKey);
+        return;
+      }
+      scheduleDraftSave();
+    }, true);
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden && !isSaving) writeDraftNow(activeDateKey);
+    });
+    window.addEventListener('pagehide', function() {
+      if (!isSaving) writeDraftNow(activeDateKey);
+    });
+
+    wrapGoogleScriptRun();
+    setTimeout(wrapGoogleScriptRun, 200);
+    setTimeout(function() { tryRestoreDraftForDate(activeDateKey); }, 400);
+  });
+})();
+</script>
 </head>
 <body>
   <div class="container">
