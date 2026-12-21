@@ -2360,25 +2360,106 @@
 </style>
 <script id="comp-js">
 (function() {
+  const URL_KEY = 'nikki_api_url';
+  const TOKEN_KEY = 'nikki_api_token';
   const CACHE_KEY = 'nikki_people_cache_v1';
+  const container = document.getElementById('entriesContainer');
+  const topPanel = document.querySelector('.top-panel');
+  if (!topPanel || !container) return;
+
+  function splitNames(raw) {
+    return String(raw || '')
+      .split(/[,、，/]/)
+      .map(function(s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
   function getPresetNames() {
     const names = ['貴子'];
     const seen = new Set(names);
     try {
       const list = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
       if (Array.isArray(list)) {
-        list.forEach((p) => {
-          const n = String((p && p.name) || '').trim();
-          if (n && !seen.has(n)) { seen.add(n); names.push(n); }
+        list.forEach(function(person) {
+          if (!person) return;
+          const candidates = [person.name].concat(splitNames(person.aliases || ''));
+          candidates.forEach(function(n) {
+            if (n && !seen.has(n)) {
+              seen.add(n);
+              names.push(n);
+            }
+          });
         });
       }
     } catch (_) {}
     return names;
   }
-  const presets = getPresetNames();
-  const topPanel = document.querySelector('.top-panel');
-  const container = document.getElementById('entriesContainer');
-  if (!topPanel || !container) return;
+
+  function syncButtons(wrap, input) {
+    const curSet = new Set(splitNames(input.value));
+    wrap.querySelectorAll('.comp-preset-btn').forEach(function(btn) {
+      btn.classList.toggle('selected', curSet.has(btn.dataset.name));
+    });
+  }
+
+  function renderPresetButtons(wrap, input) {
+    const listNames = getPresetNames();
+    const sig = listNames.join('|');
+    if (wrap.dataset.sig !== sig) {
+      wrap.dataset.sig = sig;
+      wrap.innerHTML = '';
+      listNames.forEach(function(name) {
+        const pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.className = 'comp-preset-btn';
+        pBtn.dataset.name = name;
+        pBtn.textContent = name;
+        pBtn.addEventListener('click', function() {
+          const cur = splitNames(input.value);
+          const idx = cur.indexOf(name);
+          if (idx >= 0) cur.splice(idx, 1);
+          else cur.push(name);
+          input.value = cur.join(', ');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          syncButtons(wrap, input);
+        });
+        wrap.appendChild(pBtn);
+      });
+    }
+    if (!input.dataset.compPresetSyncBound) {
+      input.dataset.compPresetSyncBound = '1';
+      input.addEventListener('input', function() { syncButtons(wrap, input); });
+    }
+    syncButtons(wrap, input);
+  }
+
+  function refreshAllPresetBoxes() {
+    container.querySelectorAll('.comp-edit-box').forEach(function(box) {
+      const input = box.querySelector('.comp-input');
+      const wrap = box.querySelector('.comp-preset-wrap');
+      if (input && wrap) renderPresetButtons(wrap, input);
+    });
+  }
+
+  async function syncPeopleCache() {
+    const cfg = {
+      url: localStorage.getItem(URL_KEY) || '',
+      token: localStorage.getItem(TOKEN_KEY) || ''
+    };
+    if (!cfg.url) return;
+    try {
+      const u = new URL(cfg.url);
+      u.searchParams.set('action', 'people');
+      if (cfg.token) u.searchParams.set('token', cfg.token);
+      const res = await fetch(u.toString());
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.rows)) {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data.rows));
+        refreshAllPresetBoxes();
+      }
+    } catch (_) {}
+  }
 
   const modeSwitch = topPanel.querySelector('.mode-switch');
   if (modeSwitch && !document.getElementById('modeCompBtn')) {
@@ -2401,26 +2482,26 @@
       if (statusText) statusText.textContent = '同行者で検索中...';
       container.innerHTML = '';
       google.script.run
-        .withSuccessHandler((rows) => {
+        .withSuccessHandler(function(rows) {
           const list = rows || [];
           if (statusText) statusText.textContent = (q ? '「' + q + '」の記録: ' : '同行者記録: ') + list.length + '件';
-          list.forEach((item) => {
+          list.forEach(function(item) {
             const card = document.createElement('div');
             card.className = 'card';
             card.innerHTML = '<div class="card-header"><span class="card-title">' + item.date + (item.restoShop ? '・' + item.restoShop : '') + '</span></div>'
-              + '<div class="comp-badges">' + String(item.companions || '').split(/[,、]/).map(s => s.trim()).filter(Boolean).map(n => '<span class="comp-chip">👤 ' + n + '</span>').join('') + '</div>'
+              + '<div class="comp-badges">' + splitNames(item.companions || '').map(function(n) { return '<span class="comp-chip">👤 ' + n + '</span>'; }).join('') + '</div>'
               + '<div class="daily-body">' + (item.body || '') + '</div>';
             container.appendChild(card);
           });
         })
-        .withFailureHandler((err) => {
+        .withFailureHandler(function(err) {
           if (statusText) statusText.textContent = '検索エラー: ' + err.message;
         })
         .searchByCompanion(q || '');
     }
 
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.remove('active'); });
       btn.classList.add('active');
       const restoBar = document.getElementById('restoSearchBar');
       if (restoBar) restoBar.style.display = 'none';
@@ -2428,23 +2509,24 @@
       runCompSearch(document.getElementById('compSearchInput').value);
     });
 
-    document.getElementById('compSearchGo').addEventListener('click', () => {
+    document.getElementById('compSearchGo').addEventListener('click', function() {
       runCompSearch(document.getElementById('compSearchInput').value);
     });
-    document.getElementById('compSearchReset').addEventListener('click', () => {
+    document.getElementById('compSearchReset').addEventListener('click', function() {
       document.getElementById('compSearchInput').value = '';
       runCompSearch('');
     });
 
-    modeSwitch.querySelectorAll('.mode-btn').forEach(b => {
+    modeSwitch.querySelectorAll('.mode-btn').forEach(function(b) {
       if (b.id !== 'modeCompBtn') {
-        b.addEventListener('click', () => bar.classList.remove('open'));
+        b.addEventListener('click', function() { bar.classList.remove('open'); });
       }
     });
   }
 
-  const obs = new MutationObserver(() => {
-    container.querySelectorAll('.card').forEach((card) => {
+  const obs = new MutationObserver(function() {
+    let added = false;
+    container.querySelectorAll('.card').forEach(function(card) {
       const editActions = card.querySelector('.edit-actions');
       if (!editActions || card.querySelector('.comp-edit-box')) return;
 
@@ -2460,52 +2542,26 @@
 
       const presetWrap = document.createElement('div');
       presetWrap.className = 'comp-preset-wrap';
-      function rebuildPresets(wrap, input) {
-        const listNames = getPresetNames();
-        wrap.innerHTML = '';
-        listNames.forEach((name) => {
-          const pBtn = document.createElement('button');
-          pBtn.type = 'button';
-          pBtn.className = 'comp-preset-btn';
-          pBtn.textContent = name;
-          pBtn.addEventListener('click', () => {
-            const cur = input.value.split(/[,、，]/).map(s => s.trim()).filter(Boolean);
-            const idx = cur.indexOf(name);
-            if (idx >= 0) cur.splice(idx, 1); else cur.push(name);
-            input.value = cur.join(', ');
-            syncButtons();
-          });
-          wrap.appendChild(pBtn);
-        });
-        function syncButtons() {
-          const curSet = new Set(input.value.split(/[,、，]/).map(s => s.trim()).filter(Boolean));
-          wrap.querySelectorAll('.comp-preset-btn').forEach((b) => {
-            b.classList.toggle('selected', curSet.has(b.textContent));
-          });
-        }
-        input.addEventListener('input', syncButtons);
-        syncButtons();
-      }
-      rebuildPresets(presetWrap, input);
 
       box.appendChild(label);
       box.appendChild(input);
       box.appendChild(presetWrap);
       editActions.parentNode.insertBefore(box, editActions);
+
+      renderPresetButtons(presetWrap, input);
+      added = true;
     });
+    if (added) refreshAllPresetBoxes();
   });
   obs.observe(container, { childList: true, subtree: true });
-  document.addEventListener('click', (e) => {
-    if (e.target && (e.target.id === 'pCloseBtn' || e.target.id === 'pSaveBtn')) {
-      setTimeout(() => {
-        container.querySelectorAll('.comp-edit-box').forEach((box) => {
-          const inp = box.querySelector('.comp-input');
-          const wrap = box.querySelector('.comp-preset-wrap');
-          if (inp && wrap && typeof rebuildPresets === 'function') rebuildPresets(wrap, inp);
-        });
-      }, 500);
+
+  document.addEventListener('click', function(e) {
+    if (e.target && (e.target.id === 'pCloseBtn' || e.target.id === 'pSaveBtn' || e.target.id === 'pDeleteBtn')) {
+      setTimeout(syncPeopleCache, 400);
     }
   });
+
+  syncPeopleCache();
 })();
 </script>
 <style id="mobile-boost">
