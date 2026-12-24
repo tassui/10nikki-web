@@ -86,6 +86,26 @@
     return data.result;
   }
 
+  const NIKKI_API_CACHE_PREFIX = 'nikki_apicache_v1:';
+  function readApiCache(key) {
+    try {
+      const raw = localStorage.getItem(NIKKI_API_CACHE_PREFIX + key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+  function writeApiCache(key, val) {
+    try {
+      localStorage.setItem(NIKKI_API_CACHE_PREFIX + key, JSON.stringify(val));
+    } catch (_) {}
+  }
+  function clearApiCache() {
+    try {
+      Object.keys(localStorage).forEach(function(k) {
+        if (k.indexOf(NIKKI_API_CACHE_PREFIX) === 0) localStorage.removeItem(k);
+      });
+    } catch (_) {}
+  }
+
   function createRunner() {
     let onOk = function() {};
     let onErr = function(e) { console.error(e); };
@@ -93,9 +113,30 @@
       withSuccessHandler: function(fn) { onOk = fn; return runner; },
       withFailureHandler: function(fn) { onErr = fn; return runner; },
       getEntriesByDate: function(dateStr) {
-        callGet({ action: 'entries', date: dateStr }).then(onOk).catch(onErr);
+        const key = 'entries_' + String(dateStr).slice(5, 10);
+        const cached = readApiCache(key);
+        if (cached) {
+          try { onOk(cached); } catch (_) {}
+        }
+        callGet({ action: 'entries', date: dateStr }).then(function(rows) {
+          const prevStr = cached ? JSON.stringify(cached) : '';
+          const nextStr = JSON.stringify(rows || []);
+          writeApiCache(key, rows || []);
+          if (!cached || prevStr !== nextStr) onOk(rows);
+        }).catch(function(e) { if (!cached) onErr(e); });
       },
       getRecentEntries: function(endDate, days) {
+        const key = 'recent_' + String(endDate).slice(0, 10) + '_' + Number(days || 7);
+        const cached = readApiCache(key);
+        if (cached) {
+          try {
+            window.__nikkiRecentCompanions = window.__nikkiRecentCompanions || {};
+            cached.forEach(function(r) {
+              if (r && r.date) window.__nikkiRecentCompanions[String(r.date).slice(0, 10)] = String(r.companions || '').trim();
+            });
+            onOk(cached);
+          } catch (_) {}
+        }
         callGet({ action: 'recent', endDate: endDate, days: days }).then(function(rows) {
           try {
             window.__nikkiRecentCompanions = window.__nikkiRecentCompanions || {};
@@ -103,8 +144,11 @@
               if (r && r.date) window.__nikkiRecentCompanions[String(r.date).slice(0, 10)] = String(r.companions || '').trim();
             });
           } catch (_) {}
-          return onOk(rows);
-        }).catch(onErr);
+          const prevStr = cached ? JSON.stringify(cached) : '';
+          const nextStr = JSON.stringify(rows || []);
+          writeApiCache(key, rows || []);
+          if (!cached || prevStr !== nextStr) onOk(rows);
+        }).catch(function(e) { if (!cached) onErr(e); });
       },
       searchByCompanion: function(q) {
         callGet({ action: 'companion', q: q }).then(onOk).catch(onErr);
@@ -117,7 +161,10 @@
           restoTags: restoTags || '',
           restoShop: restoShop || '',
           companions: companions || ''
-        }).then(onOk).catch(onErr);
+        }).then(function(res) {
+          clearApiCache();
+          return onOk(res);
+        }).catch(onErr);
       }
     };
     return runner;
