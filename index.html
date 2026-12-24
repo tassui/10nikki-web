@@ -1141,6 +1141,7 @@
     const gearMenu = document.createElement('div');
     gearMenu.id = 'gearMenuPopover';
     gearMenu.innerHTML =
+      '<button type="button" class="gear-menu-item" id="gearRefreshBtn">🔄 シートから最新取込</button>' +
       '<button type="button" class="gear-menu-item" id="gearPeopleBtn">👥 同行者管理</button>' +
       '<button type="button" class="gear-menu-item" id="gearApiBtn">🔌 GAS API 接続設定</button>';
     document.body.appendChild(gearMenu);
@@ -1217,6 +1218,10 @@
       }
     });
 
+    document.getElementById('gearRefreshBtn').addEventListener('click', function() {
+      closeGearMenu();
+      window.nikkiForceReload();
+    });
     document.getElementById('gearPeopleBtn').addEventListener('click', function() {
       closeGearMenu();
       openPeopleModal(false);
@@ -2471,5 +2476,41 @@
     }
   }
 </style>
+<script>
+  window.nikkiForceReload = function() {
+    try {
+      Object.keys(localStorage).forEach(function(k) {
+        if (k.indexOf('nikki_apicache_v1:') === 0 || k === 'nikki_people_cache_v1') {
+          localStorage.removeItem(k);
+        }
+      });
+      window.__nikkiRecentCompanions = {};
+    } catch (_) {}
+
+    const statusEl = document.getElementById('statusText');
+    if (statusEl) statusEl.textContent = 'シートから最新を再取得中...';
+
+    const compBar = document.getElementById('compSearchBar');
+    const modeCompBtn = document.getElementById('modeCompBtn');
+    if (compBar && compBar.classList.contains('open') && modeCompBtn) {
+      modeCompBtn.click();
+      return;
+    }
+
+    const restoBar = document.getElementById('restoSearchBar');
+    const restoInput = document.getElementById('restoSearchInput');
+    if (restoBar && restoBar.style.display !== 'none' && typeof runRestaurantSearch === 'function') {
+      runRestaurantSearch(restoInput ? restoInput.value : '');
+      return;
+    }
+
+    const dateInput = document.getElementById('targetDate');
+    if (dateInput && dateInput.value && typeof loadView === 'function') {
+      loadView(dateInput.value);
+    } else {
+      location.reload();
+    }
+  };
+</script>
 </body>
 </html>
