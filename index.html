@@ -2394,6 +2394,7 @@
     }
   });
 
+  window.__nikkiSyncPeopleCache = syncPeopleCache;
   syncPeopleCache();
 })();
 </script>
@@ -2517,6 +2518,9 @@
           if (typeof window.__nikkiRefreshPeopleUi === 'function') {
             window.__nikkiRefreshPeopleUi(data.rows);
           }
+          if (typeof window.__nikkiSyncPeopleCache === 'function') {
+            window.__nikkiSyncPeopleCache();
+          }
         }
       }
     } catch (_) {}
@@ -2527,23 +2531,26 @@
     const restoInput = document.getElementById('restoSearchInput');
     const dateInput = document.getElementById('targetDate');
 
-    if (compBar && compBar.classList.contains('open') && modeCompBtn) {
-      modeCompBtn.click();
-    } else if (restoBar && restoBar.style.display !== 'none' && typeof runRestaurantSearch === 'function') {
-      runRestaurantSearch(restoInput ? restoInput.value : '');
-    } else if (dateInput && dateInput.value && typeof loadView === 'function') {
-      loadView(dateInput.value);
-    } else {
-      location.reload();
-    }
+    const reloadPromise = (async function() {
+      if (compBar && compBar.classList.contains('open') && modeCompBtn) {
+        modeCompBtn.click();
+      } else if (restoBar && restoBar.style.display !== 'none' && typeof runRestaurantSearch === 'function') {
+        runRestaurantSearch(restoInput ? restoInput.value : '');
+      } else if (dateInput && dateInput.value && typeof loadView === 'function') {
+        loadView(dateInput.value);
+      } else {
+        location.reload();
+      }
+      await new Promise(function(r) { setTimeout(r, 2500); });
+    })();
+    window.__nikkiLastReloadPromise = reloadPromise;
 
     const clearBypass = function() { window.__nikkiBypassCacheOnce = false; };
-    setTimeout(clearBypass, 10000);
-    if (window.__nikkiLastReloadPromise && typeof window.__nikkiLastReloadPromise.finally === 'function') {
-      window.__nikkiLastReloadPromise.finally(clearBypass);
-    } else {
-      setTimeout(clearBypass, 3500);
-    }
+    const safetyTimer = setTimeout(clearBypass, 12000);
+    reloadPromise.finally(function() {
+      clearTimeout(safetyTimer);
+      clearBypass();
+    });
   };
 </script>
 </body>
