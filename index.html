@@ -1125,7 +1125,7 @@
 
   async function refreshPeople() {
     setPeopleStatus('読み込み中...');
-    peopleCache = await apiGet({ action: 'people' });
+    peopleCache = await apiGet({ action: 'people', nocache: window.__nikkiBypassCacheOnce ? '1' : '' });
     renderPeopleList(document.getElementById('pSearch').value);
     setPeopleStatus(peopleCache.length + '人登録済み');
   }
@@ -2283,6 +2283,7 @@
     try {
       const u = new URL(cfg.url);
       u.searchParams.set('action', 'people');
+      if (window.__nikkiBypassCacheOnce) u.searchParams.set('nocache', '1');
       if (cfg.token) u.searchParams.set('token', cfg.token);
       const res = await fetch(u.toString());
       const data = await res.json();
@@ -2536,7 +2537,13 @@
       location.reload();
     }
 
-    setTimeout(function() { window.__nikkiBypassCacheOnce = false; }, 2500);
+    const clearBypass = function() { window.__nikkiBypassCacheOnce = false; };
+    setTimeout(clearBypass, 10000);
+    if (window.__nikkiLastReloadPromise && typeof window.__nikkiLastReloadPromise.finally === 'function') {
+      window.__nikkiLastReloadPromise.finally(clearBypass);
+    } else {
+      setTimeout(clearBypass, 3500);
+    }
   };
 </script>
 </body>
