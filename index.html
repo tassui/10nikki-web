@@ -67,6 +67,10 @@
       }
     });
     if (cfg.token) u.searchParams.set('token', cfg.token);
+    if (window.__nikkiBypassCacheOnce) {
+      u.searchParams.set('nocache', '1');
+      u.searchParams.set('_ts', String(Date.now()));
+    }
     const res = await fetch(u.toString());
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'API error');
@@ -2477,7 +2481,7 @@
   }
 </style>
 <script>
-  window.nikkiForceReload = function() {
+  window.nikkiForceReload = async function() {
     try {
       Object.keys(localStorage).forEach(function(k) {
         if (k.indexOf('nikki_apicache_v1:') === 0 || k === 'nikki_people_cache_v1') {
@@ -2490,26 +2494,49 @@
     const statusEl = document.getElementById('statusText');
     if (statusEl) statusEl.textContent = 'シートから最新を再取得中...';
 
+    window.__nikkiBypassCacheOnce = true;
+    try {
+      const cfg = {
+        url: localStorage.getItem('nikki_api_url') || '',
+        token: localStorage.getItem('nikki_api_token') || ''
+      };
+      if (cfg.url) {
+        const u = new URL(cfg.url);
+        u.searchParams.set('action', 'people');
+        u.searchParams.set('nocache', '1');
+        u.searchParams.set('_ts', String(Date.now()));
+        if (cfg.token) u.searchParams.set('token', cfg.token);
+        const res = await fetch(u.toString());
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.rows)) {
+          localStorage.setItem('nikki_people_cache_v1', JSON.stringify(data.rows));
+          document.querySelectorAll('.comp-edit-box').forEach(function(box) {
+            box.dataset.forceRefresh = '1';
+          });
+          if (typeof window.__nikkiRefreshPeopleUi === 'function') {
+            window.__nikkiRefreshPeopleUi(data.rows);
+          }
+        }
+      }
+    } catch (_) {}
+
     const compBar = document.getElementById('compSearchBar');
     const modeCompBtn = document.getElementById('modeCompBtn');
-    if (compBar && compBar.classList.contains('open') && modeCompBtn) {
-      modeCompBtn.click();
-      return;
-    }
-
     const restoBar = document.getElementById('restoSearchBar');
     const restoInput = document.getElementById('restoSearchInput');
-    if (restoBar && restoBar.style.display !== 'none' && typeof runRestaurantSearch === 'function') {
-      runRestaurantSearch(restoInput ? restoInput.value : '');
-      return;
-    }
-
     const dateInput = document.getElementById('targetDate');
-    if (dateInput && dateInput.value && typeof loadView === 'function') {
+
+    if (compBar && compBar.classList.contains('open') && modeCompBtn) {
+      modeCompBtn.click();
+    } else if (restoBar && restoBar.style.display !== 'none' && typeof runRestaurantSearch === 'function') {
+      runRestaurantSearch(restoInput ? restoInput.value : '');
+    } else if (dateInput && dateInput.value && typeof loadView === 'function') {
       loadView(dateInput.value);
     } else {
       location.reload();
     }
+
+    setTimeout(function() { window.__nikkiBypassCacheOnce = false; }, 2500);
   };
 </script>
 </body>
