@@ -126,7 +126,8 @@
           const prevStr = cached ? JSON.stringify(cached) : '';
           const nextStr = JSON.stringify(rows || []);
           writeApiCache(key, rows || []);
-          if (!cached || prevStr !== nextStr) onOk(rows);
+          const isEditingNow = Array.from(document.querySelectorAll('.card textarea')).some(function(el) { return el.offsetParent !== null; });
+          if (!isEditingNow && (!cached || prevStr !== nextStr)) onOk(rows);
         }).catch(function(e) { if (!cached) onErr(e); });
       },
       getRecentEntries: function(endDate, days) {
@@ -1616,7 +1617,7 @@
     }, true);
 
     document.addEventListener('visibilitychange', function() {
-      if (document.hidden && !isSaving) writeDraftNow(activeDateKey);
+      // スマホのキーボード開閉等で誤発火しないよう無効化
     });
     window.addEventListener('pagehide', function() {
       if (!isSaving) writeDraftNow(activeDateKey);
@@ -1624,7 +1625,7 @@
 
     wrapGoogleScriptRun();
     setTimeout(wrapGoogleScriptRun, 200);
-    setTimeout(function() { tryRestoreDraftForDate(activeDateKey); }, 400);
+    // 起動時の自動復元を停止（編集ボタン誤反応防止）
   });
 })();
 </script>
