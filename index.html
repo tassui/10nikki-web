@@ -1373,15 +1373,18 @@
   }
 
   function findEditorFields() {
-    const textareas = Array.from(document.querySelectorAll('textarea'));
-    const bodyEl = textareas.find(function(el) {
-      return !el.closest('#peopleModalOverlay') && !el.closest('#searchHubOverlay') && !el.closest('#apiModalOverlay');
-    }) || null;
+    const openCards = Array.from(document.querySelectorAll('.card')).filter(function(c) {
+      const ta = c.querySelector('textarea');
+      return ta && ta.offsetParent !== null;
+    });
+    const scope = (openCards.find(function(c) {
+      return c.dataset.entryDate === activeDateKey;
+    }) || openCards[0]) || null;
+    if (!scope) return { dateEl: document.querySelector('input[type="date"]') || null, bodyEl: null, shopEl: null, tagsEl: null, compEl: null };
 
-    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).filter(function(el) {
-      if (el.closest('#peopleModalOverlay') || el.closest('#searchHubOverlay') || el.closest('#apiModalOverlay')) return false;
-      if (el.type === 'date') return false;
-      return true;
+    const bodyEl = scope.querySelector('textarea') || null;
+    const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type])')).filter(function(el) {
+      return el.type !== 'date';
     });
 
     const dateEl = document.querySelector('input[type="date"]') || null;
@@ -1559,7 +1562,7 @@
             return function(dateStr) {
               activeDateKey = normalizeDateKey(dateStr);
               const res = target.getEntriesByDate(dateStr);
-              setTimeout(function() { tryRestoreDraftForDate(activeDateKey); }, 250);
+              // 編集開始前の自動上書きを防止
               return res;
             };
           }
@@ -1597,13 +1600,17 @@
     activeDateKey = normalizeDateKey(f.dateEl ? f.dateEl.value : '');
 
     document.addEventListener('input', function(e) {
+      if (!e.isTrusted) return;
       const t = e.target;
       if (!t || (!t.matches('textarea, input'))) return;
       if (t.closest('#peopleModalOverlay') || t.closest('#searchHubOverlay') || t.closest('#apiModalOverlay')) return;
       if (t.type === 'date') {
         activeDateKey = normalizeDateKey(t.value);
-        tryRestoreDraftForDate(activeDateKey);
         return;
+      }
+      const card = t.closest('.card');
+      if (card && card.dataset.entryDate) {
+        activeDateKey = normalizeDateKey(card.dataset.entryDate);
       }
       scheduleDraftSave();
     }, true);
@@ -1976,6 +1983,7 @@
 
       const card = document.createElement('div');
       card.className = 'card' + (currentText ? '' : ' is-empty');
+      card.dataset.entryDate = dateStr;
 
       const header = document.createElement('div');
       header.className = 'card-header';
